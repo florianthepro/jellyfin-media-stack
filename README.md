@@ -1,7 +1,5 @@
-<!-- muss integrirt werden:
-sudo systemctl start rclone.service
-sudo mkdir -p /mnt/internxt
-sudo mount -t nfs -o nfsvers=3,proto=tcp,port=2049,mountport=2049 127.0.0.1:/ /mnt/internxt
+<!--
+
 -->
 > [!NOTE]
 > Dieses README beschreibt die Einrichtung des Docker-Stacks, die Jellyfin-Einstellungen und die Wartung.
@@ -121,4 +119,37 @@ echo "Backup manuell starten" && sudo docker compose -f /opt/jfms/compose.yaml e
 ### rclone / NFS Fehlerbehebung
 ```bash
 echo "Status prüfen" && sudo systemctl status rclone.service && sudo journalctl -u rclone.service -n 50 --no-pager && echo "VFS-Cache leeren (bei "Max space used"-Fehlern)" && sudo systemctl stop rclone.service && sudo rm -rf /var/cache/rclone-internxt/* && sudo systemctl start rclone.service && sudo umount -l /mnt/internxt && sudo mount -t nfs -o port=2049,mountport=2049,tcp,nfsvers=3 127.0.0.1:/ /mnt/internxt
+```
+
+---
+
+# Zukumpft
+
+muss integrirt werden:
+
+start
+```
+sudo systemctl start rclone.service
+sudo mkdir -p /mnt/internxt
+sudo mount -t nfs -o nfsvers=3,proto=tcp,port=2049,mountport=2049 127.0.0.1:/ /mnt/internxt
+```
+edit:
+```
+sudoedit /etc/fstab
+```
+enter
+```
+127.0.0.1:/ /mnt/internxt nfs nfsvers=3,proto=tcp,port=2049,mountport=2049,_netdev,x-systemd.requires=rclone.service 0 0
+```
+Dann speichern und testen:
+```
+sudo systemctl daemon-reload
+sudo systemctl start rclone.service
+sudo mount /mnt/internxt
+findmnt -T /mnt/internxt
+ls -lah /mnt/internxt
+```
+recreate
+´´´
+sudo docker compose up -d --force-recreate jellyfin tdarr
 ```
