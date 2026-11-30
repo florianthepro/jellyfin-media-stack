@@ -150,6 +150,6 @@ findmnt -T /mnt/internxt
 ls -lah /mnt/internxt
 ```
 recreate
-´´´
+```
 sudo docker compose up -d --force-recreate jellyfin tdarr
 ```
