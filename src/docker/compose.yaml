@@ -80,10 +80,4 @@ services:
       - "127.0.0.1:5522:5522"
     volumes:
       - "${RCLONE_CONF_DIR}:/config/rclone:ro"
-    command:
-      - gui
-      - --addr=0.0.0.0:5522
-      - --api-addr=0.0.0.0:5533
-      - --user=${RCLONE_GUI_USER}
-      - --pass=${RCLONE_GUI_PASS}
-      - --no-open-browser
+    command: ["gui", "--addr=0.0.0.0:5522", "--api-addr=0.0.0.0:5533", "--rc-baseurl=/api", "--user=${RCLONE_GUI_USER}", "--pass=${RCLONE_GUI_PASS}", "--no-open-browser"]
