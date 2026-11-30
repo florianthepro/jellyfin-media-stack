@@ -1,3 +1,8 @@
+<!-- muss integrirt werden:
+sudo systemctl start rclone.service
+sudo mkdir -p /mnt/internxt
+sudo mount -t nfs -o nfsvers=3,proto=tcp,port=2049,mountport=2049 127.0.0.1:/ /mnt/internxt
+-->
 > [!NOTE]
 > Dieses README beschreibt die Einrichtung des Docker-Stacks, die Jellyfin-Einstellungen und die Wartung.
 
