@@ -53,7 +53,7 @@ services:
     environment: {TZ: "${TZ}", CRON_SCHEDULE: "30 2 * * *", DAYS: "7", RUN_AT_STARTUP: "true"}
     volumes:
       - "./data/iptv-epg/public:/epg/public"
-      - "${IPTV_CHANNELS_XML}:/epg/public/channels.xml:ro"
+      - "/opt/jfms/config/iptv-epg/public/channels.xml:/epg/public/channels.xml:ro"
     restart: unless-stopped
   backup:
     image: alpine:3.20
