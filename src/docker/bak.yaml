@@ -1,0 +1,505 @@
+name: jellyfin-media-stack
+services:
+  seerr:
+    image: ghcr.io/seerr-team/seerr:latest
+    container_name: seerr
+    init: true
+    environment:
+      TZ: "${TZ}"
+    ports:
+      - "5055:5055"
+    volumes:
+      - "./config/seerr:/app/config"
+    restart: unless-stopped
+  portainer:
+    image: portainer/portainer-ce:lts
+    container_name: portainer
+    volumes:
+      - "/var/run/docker.sock:/var/run/docker.sock"
+      - "./config/portainer:/data"
+    restart: always
+  cloudflared:
+    profiles: [always-active]
+    image: cloudflare/cloudflared:latest
+    container_name: cloudflared
+    command: ["tunnel", "--no-autoupdate", "run", "--token", "${CLOUDFLARE_API_KEY}"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    restart: always
+  jellyfin:
+    image: jellyfin/jellyfin:latest
+    container_name: jellyfin
+    environment: {TZ: "${TZ}"}
+    volumes:
+      - "./config/jellyfin/config:/config"
+      - "./data/jellyfin/cache:/cache"
+      - "${MEDIA}:/media:ro"
+      - '${MEDIA}:/media/write/:rw'
+      - "./config/jellyfin/livetv/channels:/livetv/channels"
+    restart: unless-stopped
+  tdarr:
+    image: ghcr.io/haveagitgat/tdarr:latest
+    container_name: tdarr
+    environment: {TZ: "${TZ}", PUID: "${PUID}", PGID: "${PGID}", serverIP: "0.0.0.0", serverPort: "8266", webUIPort: "8265", internalNode: "true", inContainer: "true", auth: "true", apiKey: "${TDARR_API_KEY}"}
+    cpus: "0.7"
+    volumes:
+      - "./config/tdarr/server:/app/server"
+      - "./config/tdarr/configs:/app/configs"
+      - "./data/tdarr/logs:/app/logs"
+      - "./data/tdarr/temp:/temp"
+      - '${MEDIA}:/media:ro'
+      - '${MEDIA}/tdarr:/media/tdarr:rw'
+    restart: unless-stopped
+  iptv-epg:
+    image: ghcr.io/iptv-org/epg:master
+    container_name: iptv-epg
+    environment: {TZ: "${TZ}", CRON_SCHEDULE: "30 2 * * *", DAYS: "7", RUN_AT_STARTUP: "true"}
+    volumes:
+      - "./data/iptv-epg/public:/epg/public"
+      - "${IPTV_CHANNELS_XML}:/epg/public/channels.xml:ro"
+    restart: unless-stopped
+  backup:
+    image: alpine:3.20
+    container_name: jfms-backup
+    entrypoint: ["/bin/sh", "/entrypoint.sh"]
+    environment:
+      TZ: "${TZ}"
+    volumes:
+      - "./config/backup/entrypoint.sh:/entrypoint.sh:ro"
+      - "./config/backup/backup.sh:/usr/local/bin/backup.sh:ro"
+      - "./config:/backup-src/config:ro"
+      - "./compose.yaml:/backup-src/compose.yaml:ro"
+      - "./.env:/backup-src/.env:ro"
+      - "${RCLONE_CONF_DIR}:/backup-src/rclone:ro"
+      - "${BACKUP_DIR}:/backup-dest"
+    restart: unless-stopped
+volumes:
+  internxt-media:
+    external: true
+name: jellyfin-media-stack
+services:
+  seerr:
+    image: ghcr.io/seerr-team/seerr:latest
+    container_name: seerr
+    init: true
+    environment:
+      TZ: "${TZ}"
+    ports:
+      - "5055:5055"
+    volumes:
+      - "./config/seerr:/app/config"
+    restart: unless-stopped
+  portainer:
+    image: portainer/portainer-ce:lts
+    container_name: portainer
+    volumes:
+      - "/var/run/docker.sock:/var/run/docker.sock"
+      - "./config/portainer:/data"
+    restart: always
+  cloudflared:
+    profiles: [always-active]
+    image: cloudflare/cloudflared:latest
+    container_name: cloudflared
+    command: ["tunnel", "--no-autoupdate", "run", "--token", "${CLOUDFLARE_API_KEY}"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    restart: always
+  jellyfin:
+    image: jellyfin/jellyfin:latest
+    container_name: jellyfin
+    environment: {TZ: "${TZ}"}
+    volumes:
+      - "./config/jellyfin/config:/config"
+      - "./data/jellyfin/cache:/cache"
+      - "${MEDIA}:/media:ro"
+      - "${MEDIA}/jellyfin/livetv/recordings:/livetv/recordings/:rw"
+      - "./config/jellyfin/livetv/channels:/livetv/channels"
+    restart: unless-stopped
+  tdarr:
+    image: ghcr.io/haveagitgat/tdarr:latest
+    container_name: tdarr
+    environment: {TZ: "${TZ}", PUID: "${PUID}", PGID: "${PGID}", serverIP: "0.0.0.0", serverPort: "8266", webUIPort: "8265", internalNode: "true", inContainer: "true", auth: "true", apiKey: "${TDARR_API_KEY}"}
+    cpus: "0.7"
+    volumes:
+      - "./config/tdarr/server:/app/server"
+      - "./config/tdarr/configs:/app/configs"
+      - "./data/tdarr/logs:/app/logs"
+      - "./data/tdarr/temp:/temp"
+      - "${MEDIA}:/media:ro"
+      - "${MEDIA}/tdarr:/media/tdarr:rw"
+    restart: unless-stopped
+  iptv-epg:
+    image: ghcr.io/iptv-org/epg:master
+    container_name: iptv-epg
+    environment: {TZ: "${TZ}", CRON_SCHEDULE: "30 2 * * *", DAYS: "7", RUN_AT_STARTUP: "true"}
+    volumes:
+      - "./data/iptv-epg/public:/epg/public"
+      - "${IPTV_CHANNELS_XML}:/epg/public/channels.xml:ro"
+    restart: unless-stopped
+  backup:
+    image: alpine:3.20
+    container_name: jfms-backup
+    entrypoint: ["/bin/sh", "/entrypoint.sh"]
+    environment:
+      TZ: "${TZ}"
+    volumes:
+      - "./config/backup/entrypoint.sh:/entrypoint.sh:ro"
+      - "./config/backup/backup.sh:/usr/local/bin/backup.sh:ro"
+      - "./config:/backup-src/config:ro"
+      - "./compose.yaml:/backup-src/compose.yaml:ro"
+      - "./.env:/backup-src/.env:ro"
+      - "${RCLONE_CONF_DIR}:/backup-src/rclone:ro"
+      - "${BACKUP_DIR}:/backup-dest"
+    restart: unless-stopped
+  rclone-gui:
+    image: rclone/rclone:latest
+    container_name: rclone-gui
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5522:5522"
+    volumes:
+      - "${RCLONE_CONF_DIR}:/config/rclone:ro"
+    command: ["gui", "--addr=0.0.0.0:5522", "--api-addr=0.0.0.0:5533", "--rc-baseurl=/api", "--user=${RCLONE_GUI_USER}", "--pass=${RCLONE_GUI_PASS}", "--no-open-browser"]
+name: jellyfin-media-stack
+services:
+  seerr:
+    image: ghcr.io/seerr-team/seerr:latest
+    container_name: seerr
+    init: true
+    environment:
+      TZ: "${TZ}"
+    ports:
+      - "5055:5055"
+    volumes:
+      - "./config/seerr:/app/config"
+    restart: unless-stopped
+  portainer:
+    image: portainer/portainer-ce:lts
+    container_name: portainer
+    volumes:
+      - "/var/run/docker.sock:/var/run/docker.sock"
+      - "./config/portainer:/data"
+    restart: always
+  cloudflared:
+    profiles: [always-active]
+    image: cloudflare/cloudflared:latest
+    container_name: cloudflared
+    command: ["tunnel", "--no-autoupdate", "run", "--token", "${CLOUDFLARE_API_KEY}"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    restart: always
+  jellyfin:
+    image: jellyfin/jellyfin:latest
+    container_name: jellyfin
+    environment: {TZ: "${TZ}"}
+    volumes:
+      - "./config/jellyfin/config:/config"
+      - "./data/jellyfin/cache:/cache"
+      - "internxt-media:/media:ro"
+      - "${MEDIA}/jellyfin/livetv/recordings:/livetv/recordings/:rw"
+      - "./config/jellyfin/livetv/channels:/livetv/channels"
+    restart: unless-stopped
+  tdarr:
+    image: ghcr.io/haveagitgat/tdarr:latest
+    container_name: tdarr
+    environment: {TZ: "${TZ}", PUID: "${PUID}", PGID: "${PGID}", serverIP: "0.0.0.0", serverPort: "8266", webUIPort: "8265", internalNode: "true", inContainer: "true", auth: "true", apiKey: "${TDARR_API_KEY}"}
+    cpus: "0.7"
+    volumes:
+      - "./config/tdarr/server:/app/server"
+      - "./config/tdarr/configs:/app/configs"
+      - "./data/tdarr/logs:/app/logs"
+      - "./data/tdarr/temp:/temp"
+      - "internxt-media:/media:ro"
+      - "tdarr-data:/media/tdarr:rw"
+    restart: unless-stopped
+  iptv-epg:
+    image: ghcr.io/iptv-org/epg:master
+    container_name: iptv-epg
+    environment: {TZ: "${TZ}", CRON_SCHEDULE: "30 2 * * *", DAYS: "7", RUN_AT_STARTUP: "true"}
+    volumes:
+      - "./data/iptv-epg/public:/epg/public"
+      - "${IPTV_CHANNELS_XML}:/epg/public/channels.xml:ro"
+    restart: unless-stopped
+  backup:
+    image: alpine:3.20
+    container_name: jfms-backup
+    entrypoint: ["/bin/sh", "/entrypoint.sh"]
+    environment:
+      TZ: "${TZ}"
+    volumes:
+      - "./config/backup/entrypoint.sh:/entrypoint.sh:ro"
+      - "./config/backup/backup.sh:/usr/local/bin/backup.sh:ro"
+      - "./config:/backup-src/config:ro"
+      - "./compose.yaml:/backup-src/compose.yaml:ro"
+      - "./.env:/backup-src/.env:ro"
+      - "${RCLONE_CONF_DIR}:/backup-src/rclone:ro"
+      - "${BACKUP_DIR}:/backup-dest"
+    restart: unless-stopped
+  rclone-gui:
+    image: rclone/rclone:latest
+    container_name: rclone-gui
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5522:5522"
+    volumes:
+      - "${RCLONE_CONF_DIR}:/config/rclone:ro"
+    command: ["gui", "--addr=0.0.0.0:5522", "--api-addr=0.0.0.0:5533", "--rc-baseurl=/api", "--user=${RCLONE_GUI_USER}", "--pass=${RCLONE_GUI_PASS}", "--no-open-browser"]
+
+volumes:
+name: jellyfin-media-stack
+services:
+  seerr:
+    image: ghcr.io/seerr-team/seerr:latest
+    container_name: seerr
+    init: true
+    environment:
+      TZ: "${TZ}"
+    ports:
+      - "5055:5055"
+    volumes:
+      - "./config/seerr:/app/config"
+    restart: unless-stopped
+  portainer:
+    image: portainer/portainer-ce:lts
+    container_name: portainer
+    volumes:
+      - "/var/run/docker.sock:/var/run/docker.sock"
+      - "./config/portainer:/data"
+    restart: always
+  cloudflared:
+    profiles: [always-active]
+    image: cloudflare/cloudflared:latest
+    container_name: cloudflared
+    command: ["tunnel", "--no-autoupdate", "run", "--token", "${CLOUDFLARE_API_KEY}"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    restart: always
+  jellyfin:
+    image: jellyfin/jellyfin:latest
+    container_name: jellyfin
+    environment: {TZ: "${TZ}"}
+    volumes:
+      - "./config/jellyfin/config:/config"
+      - "./data/jellyfin/cache:/cache"
+      - "internxt-media:/media:ro"
+      - "${MEDIA}/jellyfin/livetv/recordings:/livetv/recordings/:rw"
+      - "./config/jellyfin/livetv/channels:/livetv/channels"
+    restart: unless-stopped
+  tdarr:
+    image: ghcr.io/haveagitgat/tdarr:latest
+    container_name: tdarr
+    environment: {TZ: "${TZ}", PUID: "${PUID}", PGID: "${PGID}", serverIP: "0.0.0.0", serverPort: "8266", webUIPort: "8265", internalNode: "true", inContainer: "true", auth: "true", apiKey: "${TDARR_API_KEY}"}
+    cpus: "0.7"
+    volumes:
+      - "./config/tdarr/server:/app/server"
+      - "./config/tdarr/configs:/app/configs"
+      - "./data/tdarr/logs:/app/logs"
+      - "./data/tdarr/temp:/temp"
+      - "internxt-media:/media:ro"
+      - "tdarr-data:/media/tdarr:rw"
+    restart: unless-stopped
+  iptv-epg:
+    image: ghcr.io/iptv-org/epg:master
+    container_name: iptv-epg
+    environment: {TZ: "${TZ}", CRON_SCHEDULE: "30 2 * * *", DAYS: "7", RUN_AT_STARTUP: "true"}
+    volumes:
+      - "./data/iptv-epg/public:/epg/public"
+      - "${IPTV_CHANNELS_XML}:/epg/public/channels.xml:ro"
+    restart: unless-stopped
+  backup:
+    image: alpine:3.20
+    container_name: jfms-backup
+    entrypoint: ["/bin/sh", "/entrypoint.sh"]
+    environment:
+      TZ: "${TZ}"
+    volumes:
+      - "./config/backup/entrypoint.sh:/entrypoint.sh:ro"
+      - "./config/backup/backup.sh:/usr/local/bin/backup.sh:ro"
+      - "./config:/backup-src/config:ro"
+      - "./compose.yaml:/backup-src/compose.yaml:ro"
+      - "./.env:/backup-src/.env:ro"
+      - "${RCLONE_CONF_DIR}:/backup-src/rclone:ro"
+      - "${BACKUP_DIR}:/backup-dest"
+    restart: unless-stopped
+  rclone-gui:
+    image: rclone/rclone:latest
+    container_name: rclone-gui
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5522:5522"
+    volumes:
+      - "${RCLONE_CONF_DIR}:/config/rclone:ro"
+    command: ["gui", "--addr=0.0.0.0:5522", "--api-addr=0.0.0.0:5533", "--rc-baseurl=/api", "--user=${RCLONE_GUI_USER}", "--pass=${RCLONE_GUI_PASS}", "--no-open-browser"]
+
+volumes:
+  internxt-media:
+    external: true
+name: jellyfin-media-stack
+services:
+  seerr:
+    image: ghcr.io/seerr-team/seerr:latest
+    container_name: seerr
+    init: true
+    environment:
+      TZ: "${TZ}"
+    ports:
+      - "5055:5055"
+    volumes:
+      - "./config/seerr:/app/config"
+    restart: unless-stopped
+  portainer:
+    image: portainer/portainer-ce:lts
+    container_name: portainer
+    volumes:
+      - "/var/run/docker.sock:/var/run/docker.sock"
+      - "./config/portainer:/data"
+    restart: always
+  cloudflared:
+    profiles: [always-active]
+    image: cloudflare/cloudflared:latest
+    container_name: cloudflared
+    command: ["tunnel", "--no-autoupdate", "run", "--token", "${CLOUDFLARE_API_KEY}"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    restart: always
+  jellyfin:
+    image: jellyfin/jellyfin:latest
+    container_name: jellyfin
+    environment: {TZ: "${TZ}"}
+    volumes:
+      - "./config/jellyfin/config:/config"
+      - "./data/jellyfin/cache:/cache"
+      - "internxt-media:/media:ro"
+      - "internxt-media:/livetv/recordings:rw"
+      - "./config/jellyfin/livetv/channels:/livetv/channels"
+    restart: unless-stopped
+  tdarr:
+    image: ghcr.io/haveagitgat/tdarr:latest
+    container_name: tdarr
+    environment: {TZ: "${TZ}", PUID: "${PUID}", PGID: "${PGID}", serverIP: "0.0.0.0", serverPort: "8266", webUIPort: "8265", internalNode: "true", inContainer: "true", auth: "true", apiKey: "${TDARR_API_KEY}"}
+    cpus: "0.7"
+    volumes:
+      - "./config/tdarr/server:/app/server"
+      - "./config/tdarr/configs:/app/configs"
+      - "./data/tdarr/logs:/app/logs"
+      - "./data/tdarr/temp:/temp"
+      - "internxt-media:/media:rw"
+    restart: unless-stopped
+  iptv-epg:
+    image: ghcr.io/iptv-org/epg:master
+    container_name: iptv-epg
+    environment: {TZ: "${TZ}", CRON_SCHEDULE: "30 2 * * *", DAYS: "7", RUN_AT_STARTUP: "true"}
+    volumes:
+      - "./data/iptv-epg/public:/epg/public"
+      - "${IPTV_CHANNELS_XML}:/epg/public/channels.xml:ro"
+    restart: unless-stopped
+  backup:
+    image: alpine:3.20
+    container_name: jfms-backup
+    entrypoint: ["/bin/sh", "/entrypoint.sh"]
+    environment:
+      TZ: "${TZ}"
+    volumes:
+      - "./config/backup/entrypoint.sh:/entrypoint.sh:ro"
+      - "./config/backup/backup.sh:/usr/local/bin/backup.sh:ro"
+      - "./config:/backup-src/config:ro"
+      - "./compose.yaml:/backup-src/compose.yaml:ro"
+      - "./.env:/backup-src/.env:ro"
+      - "${RCLONE_CONF_DIR}:/backup-src/rclone:ro"
+      - "${BACKUP_DIR}:/backup-dest"
+    restart: unless-stopped
+  rclone-gui:
+    image: rclone/rclone:latest
+    container_name: rclone-gui
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5522:5522"
+    volumes:
+      - "${RCLONE_CONF_DIR}:/config/rclone:ro"
+    command: ["gui", "--addr=0.0.0.0:5522", "--api-addr=0.0.0.0:5533", "--rc-baseurl=/api", "--user=${RCLONE_GUI_USER}", "--pass=${RCLONE_GUI_PASS}", "--no-open-browser"]
+
+volumes:
+  internxt-media:
+    external: true
+name: jellyfin-media-stack
+services:
+  seerr:
+    image: ghcr.io/seerr-team/seerr:latest
+    container_name: seerr
+    init: true
+    environment:
+      TZ: "${TZ}"
+    ports:
+      - "5055:5055"
+    volumes:
+      - "./config/seerr:/app/config"
+    restart: unless-stopped
+  portainer:
+    image: portainer/portainer-ce:lts
+    container_name: portainer
+    volumes:
+      - "/var/run/docker.sock:/var/run/docker.sock"
+      - "./config/portainer:/data"
+    restart: always
+  cloudflared:
+    profiles: [always-active]
+    image: cloudflare/cloudflared:latest
+    container_name: cloudflared
+    command: ["tunnel", "--no-autoupdate", "run", "--token", "${CLOUDFLARE_API_KEY}"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    restart: always
+  jellyfin:
+    image: jellyfin/jellyfin:latest
+    container_name: jellyfin
+    environment: {TZ: "${TZ}"}
+    volumes:
+      - "./config/jellyfin/config:/config"
+      - "./data/jellyfin/cache:/cache"
+      - "${MEDIA}:/media:rw"
+      - "${MEDIA}:/livetv/recordings:rw"
+      - "./config/jellyfin/livetv/channels:/livetv/channels"
+    restart: unless-stopped
+  tdarr:
+    image: ghcr.io/haveagitgat/tdarr:latest
+    container_name: tdarr
+    environment: {TZ: "${TZ}", PUID: "${PUID}", PGID: "${PGID}", serverIP: "0.0.0.0", serverPort: "8266", webUIPort: "8265", internalNode: "true", inContainer: "true", auth: "true", apiKey: "${TDARR_API_KEY}"}
+    cpus: "0.7"
+    volumes:
+      - "./config/tdarr/server:/app/server"
+      - "./config/tdarr/configs:/app/configs"
+      - "./data/tdarr/logs:/app/logs"
+      - "./data/tdarr/temp:/temp"
+      - '${MEDIA}:/media:ro'
+      - '${MEDIA}/tdarr:/media/tdarr:rw'
+    restart: unless-stopped
+  iptv-epg:
+    image: ghcr.io/iptv-org/epg:master
+    container_name: iptv-epg
+    environment: {TZ: "${TZ}", CRON_SCHEDULE: "30 2 * * *", DAYS: "7", RUN_AT_STARTUP: "true"}
+    volumes:
+      - "./data/iptv-epg/public:/epg/public"
+      - "${IPTV_CHANNELS_XML}:/epg/public/channels.xml:ro"
+    restart: unless-stopped
+  backup:
+    image: alpine:3.20
+    container_name: jfms-backup
+    entrypoint: ["/bin/sh", "/entrypoint.sh"]
+    environment:
+      TZ: "${TZ}"
+    volumes:
+      - "./config/backup/entrypoint.sh:/entrypoint.sh:ro"
+      - "./config/backup/backup.sh:/usr/local/bin/backup.sh:ro"
+      - "./config:/backup-src/config:ro"
+      - "./compose.yaml:/backup-src/compose.yaml:ro"
+      - "./.env:/backup-src/.env:ro"
+      - "${RCLONE_CONF_DIR}:/backup-src/rclone:ro"
+      - "${BACKUP_DIR}:/backup-dest"
+    restart: unless-stopped
+  rclone-gui:
+    image: rclone/rclone:latest
+    container_name: rclone-gui
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5522:5522"
+    volumes:
+      - "${RCLONE_CONF_DIR}:/config/rclone:ro"
+    command: ["gui", "--addr=0.0.0.0:5522", "--api-addr=0.0.0.0:5533", "--rc-baseurl=/api", "--user=${RCLONE_GUI_USER}", "--pass=${RCLONE_GUI_PASS}", "--no-open-browser"]
+
+volumes:
+  internxt-media:
+    external: true
