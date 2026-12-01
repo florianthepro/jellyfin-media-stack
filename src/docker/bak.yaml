@@ -32,8 +32,7 @@ services:
     volumes:
       - "./config/jellyfin/config:/config"
       - "./data/jellyfin/cache:/cache"
-      - "${MEDIA}:/media:ro"
-      - '${MEDIA}:/media/write:rw'
+      - "${MEDIA}:/media:rw"
       - "./config/jellyfin/livetv/channels:/livetv/channels"
     restart: unless-stopped
   tdarr:
@@ -46,8 +45,7 @@ services:
       - "./config/tdarr/configs:/app/configs"
       - "./data/tdarr/logs:/app/logs"
       - "./data/tdarr/temp:/temp"
-      - '${MEDIA}:/media:ro'
-      - '${MEDIA}:/media/write:rw'
+      - '${MEDIA}:/media:rw'
     restart: unless-stopped
   iptv-epg:
     image: ghcr.io/iptv-org/epg:master
