@@ -59,10 +59,15 @@ Da es sich um ein Netzwerk-Dateisystem handelt, **muss** die Echtzeitüberwachun
 *(Gilt für jede Bibliothek einzeln).*
 
 ### IPTV / M3U-Tuner
-Die Konfigurationsdatei (`channels.xml`) für den IPTV-EPG-Container liegt nicht im rclone-Volume, sondern lokal unter `/opt/jfms/data/iptv-epg/public/channels.xml`, damit der EPG-Generator sie zuverlässig beschreiben kann. In Jellyfin selbst wird der Tuner ganz normal über die M3U-URL eingebunden.
+#### channels.xml` lokal kopiren
 ```
 sudo mkdir -p /opt/jfms/config/iptv-epg/public && sudo curl -fL "https://raw.githubusercontent.com/florianthepro/jellyfin-media-stack/main/src/livetv/channels.xml" -o /opt/jfms/config/iptv-epg/public/channels.xml
 ```
+#### M3U Tuner URL
+```
+https://raw.githubusercontent.com/florianthepro/jellyfin-media-stack/main/src/livetv/channels.m3u
+```
+
 ---
 
 ## Manuelle Befehle (Wartung & Fehlerbehebung)
