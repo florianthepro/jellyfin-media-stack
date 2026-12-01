@@ -1,0 +1,114 @@
+<channels>
+  <channel site="web.magentatv.de" lang="de" xmltv_id="KiKA.de@SD" site_id="387" fsk="FSK-6">KiKA (Not 24/7)</channel>
+  <channel site="pluto.tv" lang="de" xmltv_id="DrakeJosh.de@DACH" site_id="65a67c494a10d800085cab06" fsk="FSK-6">Drake &amp; Josh</channel>
+  <channel site="pluto.tv" lang="de" xmltv_id="NickJrClub.de@DACH" site_id="67f3eb1c443f0671bc03ece8" fsk="FSK-0">Nick Jr. Club</channel>
+  <channel site="pluto.tv" lang="de" xmltv_id="NickelodeonClassics.de@DACH" site_id="67f3eb800a1beb98767ca748" fsk="FSK-6">Nickelodeon Classics</channel>
+  <channel site="sky.com" lang="de" xmltv_id="RiC.de@SD" site_id="DE#3019" fsk="FSK-6">RiC</channel>
+  <channel site="pluto.tv" lang="de" xmltv_id="SpongeBobSchwammkopf.de@DACH" site_id="5d00e8adaab96b5635b2a005" fsk="FSK-6">SpongeBob Schwammkopf</channel>
+  <channel site="pluto.tv" lang="de" xmltv_id="TotallyTurtles.de@DACH" site_id="5d6792bd6be2998ad0ccce30" fsk="FSK-6">Totally Turtles</channel>
+  <channel site="pluto.tv" lang="de" xmltv_id="Moviedome.us@Germany" site_id="615c1e5ce3039400070a0547" fsk="FSK-16">Moviedome</channel>
+  <channel site="pluto.tv" lang="de" xmltv_id="PlutoTVBudTerence.de@DACH" site_id="64be7398e4391c0008cdedfe" fsk="FSK-6">Pluto TV Bud &amp; Terence</channel>
+  <channel site="pluto.tv" lang="de" xmltv_id="PlutoTVKultComedies.de@DACH" site_id="66337de656fc840008ff7a65" fsk="FSK-12">Pluto TV Kult Comedies</channel>
+  <channel site="pluto.tv" lang="de" xmltv_id="PlutoTVKultfilme.de@DACH" site_id="5dde47b63585b500099f74ec" fsk="FSK-16">Pluto TV Kultfilme</channel>
+  <channel site="pluto.tv" lang="de" xmltv_id="PlutoTVMovies.de@DACH" site_id="5c5c3b948002db3c3e0b262e" fsk="FSK-16">Pluto TV Movies</channel>
+  <channel site="pluto.tv" lang="de" xmltv_id="PlutoTVWestern.de@DACH" site_id="630dd3b2605f140007e002f5" fsk="FSK-16">Pluto TV Western</channel>
+  <channel site="epgshare01.online" lang="en" xmltv_id="RakutenTVActionMovies.es@Germany" site_id="NZ1#Action.Movies.nz" fsk="FSK-18">Rakuten TV Action Movies</channel>
+  <channel site="i.mjh.nz" lang="en" xmltv_id="RakutenTVComedyMovies.es@Germany" site_id="SamsungTVPlus/gb#GB2600020OP" fsk="FSK-12">Rakuten TV Comedy Movies</channel>
+  <channel site="i.mjh.nz" lang="en" xmltv_id="RakutenTVDramaMovies.es@Germany" site_id="SamsungTVPlus/gb#GB2600012R3" fsk="FSK-16">Rakuten TV Drama Movies</channel>
+  <channel site="epgshare01.online" lang="en" xmltv_id="RakutenTVFamilyMovies.es@Germany" site_id="NZ1#Family.Movies.nz" fsk="FSK-6">Rakuten TV Family Movies</channel>
+  <channel site="i.mjh.nz" lang="en" xmltv_id="RakutenTVTopMovies.es@Germany" site_id="SamsungTVPlus/gb#GB2600018PD" fsk="FSK-16">Rakuten TV Top Movies</channel>
+  <channel site="pluto.tv" lang="de" xmltv_id="90210.de@DACH" site_id="65a67dd13af63d0008257f17" fsk="FSK-12">90210</channel>
+  <channel site="pluto.tv" lang="de" xmltv_id="AllehassenChris.de@DACH" site_id="622f6e1e2792150007e0b2ff" fsk="FSK-6">Alle hassen Chris</channel>
+  <channel site="pluto.tv" lang="de" xmltv_id="Awkward.de@DACH" site_id="62bc1784120ba80007935aaa" fsk="FSK-12">Awkward</channel>
+  <channel site="pluto.tv" lang="de" xmltv_id="Becker.de@DACH" site_id="630348a54c48ce00077eb6c7" fsk="FSK-6">Becker</channel>
+  <channel site="pluto.tv" lang="de" xmltv_id="ChaosCity.us@Germany" site_id="60afbad343e3840007164348" fsk="FSK-6">Chaos City</channel>
+  <channel site="pluto.tv" lang="de" xmltv_id="FrasierBeruhmteGaste.de@DACH" site_id="6790fa9e1cfc4aa96dfadcef" fsk="FSK-6">Frasier: Beruhmte Gaste</channel>
+  <channel site="pluto.tv" lang="de" xmltv_id="IcePilots.us@Germany" site_id="5ce40f42ba7f7f5ea9518fe1" fsk="FSK-12">Ice Pilots</channel>
+  <channel site="pluto.tv" lang="de" xmltv_id="McLeodsTochter.de@DACH" site_id="66c6fcfc6838ee00085beb1a" fsk="FSK-12">McLeods Tochter</channel>
+  <channel site="pluto.tv" lang="de" xmltv_id="Naruto.us@Germany" site_id="65d5fc39a25d5e00082895c4" fsk="FSK-12">Naruto</channel>
+  <channel site="pluto.tv" lang="de" xmltv_id="PlutoTVAdultAnimation.de@DACH" site_id="67f68bd2135aeda9ddf0ef54" fsk="FSK-18">Pluto TV Adult Animation</channel>
+  <channel site="pluto.tv" lang="de" xmltv_id="PlutoTVBritischeSerien.de@DACH" site_id="677e5a3d7bffa6000808dbf2" fsk="FSK-12">Pluto TV Britische Serien</channel>
+  <channel site="pluto.tv" lang="de" xmltv_id="PlutoTVCrime.de@DACH" site_id="5e7b6c60fd20c50007910bf5" fsk="FSK-16">Pluto TV Crime</channel>
+  <channel site="pluto.tv" lang="de" xmltv_id="PlutoTVDeutscheComedy.de@DACH" site_id="6672f49f61a39900089db68e" fsk="FSK-12">Pluto TV Deutsche Comedy</channel>
+  <channel site="pluto.tv" lang="de" xmltv_id="PlutoTVHistorischeSerien.de@DACH" site_id="68ada3395190a45dc9c445cf" fsk="FSK-12">Pluto TV Historische Serien</channel>
+  <channel site="pluto.tv" lang="de" xmltv_id="PlutoTVHorrorSerien.de@DACH" site_id="67ff7d9c7fc25e0e72451bc9" fsk="FSK-18">Pluto TV Horror-Serien</channel>
+  <channel site="pluto.tv" lang="de" xmltv_id="PlutoTVNordicCrime.de@DACH" site_id="67d984408d8dc3d7754dccf2" fsk="FSK-18">Pluto TV Nordic Crime</channel>
+  <channel site="pluto.tv" lang="de" xmltv_id="PlutoTVPolizeiserien.de@DACH" site_id="64be64445dc166000899ce75" fsk="FSK-16">Pluto TV Polizeiserien</channel>
+  <channel site="pluto.tv" lang="de" xmltv_id="PlutoTVSerie.de@DACH" site_id="5dc190f7bfed110009d934c3" fsk="FSK-12">Pluto TV Serie</channel>
+  <channel site="pluto.tv" lang="de" xmltv_id="PlutoTVSitcoms.de@DACH" site_id="5d767ab2b456c8cf265ce921" fsk="FSK-6">Pluto TV Sitcoms</channel>
+  <channel site="pluto.tv" lang="de" xmltv_id="PlutoTVStarTrek.de@DACH" site_id="6152ee71bf99590007893a11" fsk="FSK-12">Pluto TV Star Trek</channel>
+  <channel site="pluto.tv" lang="de" xmltv_id="PlutoTVWesternSerien.de@DACH" site_id="682453215c646751955e1204" fsk="FSK-16">Pluto TV Western Serien</channel>
+  <channel site="pluto.tv" lang="de" xmltv_id="SabrinaTotalverhext.de@DACH" site_id="622f40c901d4b70007ad7609" fsk="FSK-6">Sabrina: Total verhext!</channel>
+  <channel site="pluto.tv" lang="de" xmltv_id="SouthParkButtersCollection.de@DACH" site_id="646b14a0e94c3800082a8d3a" fsk="FSK-16">South Park: Butters Collection</channel>
+  <channel site="pluto.tv" lang="de" xmltv_id="SouthParkCartmanCollection.de@DACH" site_id="646b14747cb4b1000875724d" fsk="FSK-16">South Park: Cartman Collection</channel>
+  <channel site="pluto.tv" lang="de" xmltv_id="SouthParkKennyCollection.de@DACH" site_id="646b1404ee6a2f00082b5d66" fsk="FSK-16">South Park: Kenny Collection</channel>
+  <channel site="pluto.tv" lang="de" xmltv_id="SouthParkKyleCollection.de@DACH" site_id="646b14d0e1979c0008915a09" fsk="FSK-16">South Park: Kyle Collection</channel>
+  <channel site="pluto.tv" lang="de" xmltv_id="SouthParkStanCollection.de@DACH" site_id="646b1438e94c3800082a8cff" fsk="FSK-16">South Park: Stan Collection</channel>
+  <channel site="pluto.tv" lang="de" xmltv_id="TakeshisCastle.de@DACH" site_id="6054a9f4bc8a5f000771504c" fsk="FSK-6">Takeshi's Castle</channel>
+  <channel site="tv.blue.ch" lang="de" xmltv_id="ZeeOne.uk@German" site_id="1031" fsk="FSK-12">Zee One German</channel>
+  <channel site="sky.com" lang="de" xmltv_id="DasErste.de@HD" site_id="DE#826" fsk="FSK-16">Das Erste HD</channel>
+  <channel site="web.magentatv.de" lang="de" xmltv_id="ZDF.de@SD" site_id="408" fsk="FSK-16">ZDF</channel>
+  <channel site="web.magentatv.de" lang="de" xmltv_id="3sat.de@SD" site_id="392" fsk="FSK-12">3sat</channel>
+  <channel site="web.magentatv.de" lang="de" xmltv_id="arte.de@SD" site_id="394" fsk="FSK-16">arte</channel>
+  <channel site="web.magentatv.de" lang="de" xmltv_id="ZDFneo.de@SD" site_id="391" fsk="FSK-16">ZDFneo</channel>
+  <channel site="web.magentatv.de" lang="de" xmltv_id="WELT.de@SD" site_id="375" fsk="FSK-12">WELT</channel>
+  <channel site="web.magentatv.de" lang="de" xmltv_id="tagesschau24.de@SD" site_id="400" fsk="FSK-12">tagesschau24</channel>
+  <channel site="plex.tv" lang="de" xmltv_id="Nachrichten360.de@HD" site_id="693cb30a58076a970420f593" fsk="FSK-12">Nachrichten 360</channel>
+  <channel site="web.magentatv.de" lang="de" xmltv_id="phoenix.de@HD" site_id="371" fsk="FSK-12">phoenix</channel>
+  <channel site="tv.blue.ch" lang="de" xmltv_id="Parlamentsfernsehen1.de@SD" site_id="2110" fsk="FSK-6">Parlamentsfernsehen 1 (Not 24/7)</channel>
+  <channel site="web.magentatv.de" lang="de" xmltv_id="ZDFinfo.de@SD" site_id="378" fsk="FSK-12">ZDFinfo</channel>
+  <channel site="pluto.tv" lang="de" xmltv_id="N24Doku.de@SD" site_id="60080e8a4bf36000076a81b1" fsk="FSK-12">N24 Doku</channel>
+  <channel site="web.magentatv.de" lang="de" xmltv_id="WeltderWunderTV.de@SD" site_id="60" fsk="FSK-12">Welt der Wunder TV</channel>
+  <channel site="pluto.tv" lang="de" xmltv_id="TerraMaterWILD.de@German" site_id="65b923f90cb1a100088a03ab" fsk="FSK-6">Terra Mater WILD</channel>
+  <channel site="pluto.tv" lang="de" xmltv_id="CuriosityChannel.de@SD" site_id="6576c20fb3801200084786c9" fsk="FSK-12">Curiosity Channel</channel>
+  <channel site="sky.com" lang="de" xmltv_id="Dokusat.de@SD" site_id="DE#2029" fsk="FSK-12">Dokusat</channel>
+  <channel site="web.magentatv.de" lang="de" xmltv_id="ARDalpha.de@SD" site_id="479" fsk="FSK-12">ARD-alpha</channel>
+  <channel site="pluto.tv" lang="de" xmltv_id="BBCTravel.us@Germany" site_id="60e4519e6873180007d3cddb" fsk="FSK-6">BBC Travel</channel>
+  <channel site="pluto.tv" lang="de" xmltv_id="PlutoTVAnimals.de@DACH" site_id="5d767ae7b456c8cf265ce922" fsk="FSK-6">Pluto TV Animals</channel>
+  <channel site="pluto.tv" lang="de" xmltv_id="PlutoTVExplore.de@DACH" site_id="5ad9b8551b95267e225e59c1" fsk="FSK-6">Pluto TV Explore</channel>
+  <channel site="pluto.tv" lang="de" xmltv_id="PlutoTVFood.de@DACH" site_id="5dc280c9aa218c0009724b4b" fsk="FSK-6">Pluto TV Food</channel>
+  <channel site="pluto.tv" lang="de" xmltv_id="PlutoTVMystery.de@DACH" site_id="617aad99b68ef100072608cd" fsk="FSK-16">Pluto TV Mystery</channel>
+  <channel site="pluto.tv" lang="de" xmltv_id="PlutoTVNature.de@DACH" site_id="5be1c3f9851dd5632e2c91b2" fsk="FSK-6">Pluto TV Nature</channel>
+  <channel site="pluto.tv" lang="de" xmltv_id="PlutoTVReportagen.de@DACH" site_id="68ada3edf84960586ad31c7d" fsk="FSK-12">Pluto TV Reportagen</channel>
+  <channel site="pluto.tv" lang="de" xmltv_id="PlutoTVSpace.de@DACH" site_id="61409f8d6feb30000766b675" fsk="FSK-6">Pluto TV Space</channel>
+  <channel site="web.magentatv.de" lang="de" xmltv_id="hrfernsehen.de@SD" site_id="386" fsk="FSK-12">hr-fernsehen</channel>
+  <channel site="sky.com" lang="de" xmltv_id="MDRFernsehen.de@Sachsen" site_id="DE#651" fsk="FSK-12">MDR Fernsehen</channel>
+  <channel site="sky.com" lang="de" xmltv_id="MDRFernsehen.de@SachsenAnhalt" site_id="DE#652" fsk="FSK-12">MDR Fernsehen Sachsen Anhalt</channel>
+  <channel site="sky.com" lang="de" xmltv_id="MDRFernsehen.de@Thuringen" site_id="DE#653" fsk="FSK-12">MDR Fernsehen Thuringen</channel>
+  <channel site="sky.com" lang="de" xmltv_id="NDRFernsehen.de@Hamburg" site_id="DE#632" fsk="FSK-12">NDR Fernsehen</channel>
+  <channel site="sky.com" lang="de" xmltv_id="NDRFernsehen.de@MecklenburgVorpommern" site_id="DE#633" fsk="FSK-12">NDR Fernsehen Mecklenburg Vorpommern</channel>
+  <channel site="sky.com" lang="de" xmltv_id="NDRFernsehen.de@Niedersachsen" site_id="DE#635" fsk="FSK-12">NDR Fernsehen Niedersachsen</channel>
+  <channel site="sky.com" lang="de" xmltv_id="NDRFernsehen.de@SchleswigHolstein" site_id="DE#636" fsk="FSK-12">NDR Fernsehen Schleswig Holstein</channel>
+  <channel site="web.magentatv.de" lang="de" xmltv_id="RadioBremenFernsehen.de@SD" site_id="368" fsk="FSK-12">Radio Bremen Fernsehen</channel>
+  <channel site="sky.com" lang="de" xmltv_id="rbbFernsehen.de@Berlin" site_id="DE#654" fsk="FSK-12">rbb Fernsehen Berlin</channel>
+  <channel site="sky.com" lang="de" xmltv_id="rbbFernsehen.de@Brandenburg" site_id="DE#655" fsk="FSK-12">rbb Fernsehen Brandenburg</channel>
+  <channel site="web.magentatv.de" lang="de" xmltv_id="SRFernsehen.de@SD" site_id="379" fsk="FSK-12">SR Fernsehen</channel>
+  <channel site="web.magentatv.de" lang="de" xmltv_id="SWRFernsehenBadenWurttemberg.de@SD" site_id="398" fsk="FSK-12">SWR Fernsehen Baden-Wurttemberg</channel>
+  <channel site="web.magentatv.de" lang="de" xmltv_id="SWRFernsehenRheinlandPfalz.de@SD" site_id="393" fsk="FSK-12">SWR Fernsehen Rheinland-Pfalz</channel>
+  <channel site="sky.com" lang="de" xmltv_id="WDRFernsehen.de@Koln" site_id="DE#8332" fsk="FSK-12">WDR Fernsehen</channel>
+  <channel site="web.magentatv.de" lang="de" xmltv_id="NRWision.de@SD" site_id="3750" fsk="FSK-12">NRWision</channel>
+  <channel site="web.magentatv.de" lang="de" xmltv_id="MunchenTV.de@SD" site_id="241" fsk="FSK-12">Munchen TV (Not 24/7)</channel>
+  <channel site="web.magentatv.de" lang="de" xmltv_id="RFO.de@SD" site_id="143" fsk="FSK-12">RFO</channel>
+  <channel site="web.magentatv.de" lang="de" xmltv_id="TVIngolstadt.de@SD" site_id="173" fsk="FSK-12">TV Ingolstadt</channel>
+  <channel site="web.magentatv.de" lang="de" xmltv_id="AllgauTV.de@SD" site_id="448" fsk="FSK-12">Allgau TV</channel>
+  <channel site="sky.com" lang="de" xmltv_id="AugsburgTV.de@SD" site_id="DE#5800" fsk="FSK-12">Augsburg TV</channel>
+  <channel site="web.magentatv.de" lang="de" xmltv_id="FrankenFernsehen.de@SD" site_id="238" fsk="FSK-12">Franken Fernsehen (Not 24/7)</channel>
+  <channel lang="de" xmltv_id="NiederbayernTV.de@SD" fsk="FSK-12">Niederbayern TV</channel>
+  <channel site="web.magentatv.de" lang="de" xmltv_id="OberpfalzTV.de@SD" site_id="141" fsk="FSK-12">Oberpfalz TV</channel>
+  <channel site="web.magentatv.de" lang="de" xmltv_id="TVMainfranken.de@SD" site_id="156" fsk="FSK-12">TV Mainfranken (Not 24/7)</channel>
+  <channel site="web.magentatv.de" lang="de" xmltv_id="TVOberfranken.de@SD" site_id="170" fsk="FSK-12">TV Oberfranken (Not 24/7)</channel>
+  <channel site="web.magentatv.de" lang="de" xmltv_id="TVA.de@SD" site_id="171" fsk="FSK-12">TVA (Not 24/7)</channel>
+  <channel site="sky.com" lang="de" xmltv_id="BRFernsehen.de@Nord" site_id="DE#630" fsk="FSK-12">BR Fernsehen</channel>
+  <channel site="sky.com" lang="de" xmltv_id="BRFernsehen.de@Sud" site_id="DE#631" fsk="FSK-12">BR Fernsehen Sud</channel>
+  <channel site="pluto.tv" lang="de" xmltv_id="DAZNDartsxPlutoTV.de@DACH" site_id="64b67f0424ade50008a3be17" fsk="FSK-6">DAZN Darts x Pluto TV</channel>
+  <channel site="pluto.tv" lang="de" xmltv_id="DAZNHeldinnenxPlutoTV.de@DACH" site_id="64afe50c5dc16600087f3227" fsk="FSK-6">DAZN Heldinnen x Pluto TV</channel>
+  <channel site="plex.tv" lang="de" xmltv_id="FIFAPlus.uk@German" site_id="66633b8f76ca410aa18e7057" fsk="FSK-6">FIFA+ German</channel>
+  <channel site="web.magentatv.de" lang="de" xmltv_id="MoreThanSportsTV.de@SD" site_id="5078" fsk="FSK-6">More Than Sports TV</channel>
+  <channel site="watch.whaletvplus.com" lang="de" xmltv_id="RedBullTV.at@DE" site_id="968808735454013034" fsk="FSK-12">Red Bull TV DE</channel>
+  <channel site="teleboy.ch" lang="de" xmltv_id="WorldofFreesports.de@SD" site_id="595" fsk="FSK-12">World of Freesports</channel>
+  <channel site="pluto.tv" lang="de" xmltv_id="WorldPokerTour.us@Germany" site_id="5ad9b7aae738977e2c312132" fsk="FSK-12">World Poker Tour</channel>
+  <channel site="web.magentatv.de" lang="de" xmltv_id="DeluxeMusic.de@SD" site_id="25" fsk="FSK-12">Deluxe Music</channel>
+  <channel site="pluto.tv" lang="de" xmltv_id="BIGBROTHERCLASSIC.de@DACH" site_id="663e09e4b18d700008e48dcf" fsk="FSK-16">BIG BROTHER CLASSIC</channel>
+  <channel site="pluto.tv" lang="de" xmltv_id="CCPlutoTV.de@DACH" site_id="5d4947590ba40f75dc29c26b" fsk="FSK-16">CC Pluto TV</channel>
+  <channel site="pluto.tv" lang="de" xmltv_id="GermanyShore.de@DACH" site_id="6447dea7e94c380008dba94c" fsk="FSK-16">Germany Shore</channel>
+</channels>
