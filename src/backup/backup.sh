@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-
+#https://github.com/florianthepro/jellyfin-media-stack/blob/main/src/backup/backup.sh
 SRC=/backup-src
 DEST=/backup-dest
 
