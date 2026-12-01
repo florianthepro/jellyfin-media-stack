@@ -1,5 +1,7 @@
 #EXTM3U
 
+# Primär Filme/Serien Orientirt ansonsten Lokal München
+
 # --- Kids ---
 #EXTINF:-1 tvg-id="KiKA.de@SD" tvg-logo="https://i.imgur.com/vZdNp5S.png" group-title="Kids",KiKA (Not 24/7) [FSK-6]
 https://kikahls.akamaized.net/hls/live/2022690/livetvkika_ww/master.m3u8
