@@ -1,4 +1,6 @@
-<!--ToDo: 1: prüfen ob alles u.a. backup/rclone in github passt 2: backup soll auch in rclone ordner landen 3: final prüfen/anpassen-->
+<!--ToDo: 1: prüfen ob alles u.a. backup/rclone in github passt 2: backup soll auch in rclone ordner landen 3: final prüfen/anpassen
+clean alle sachen machen
+-->
 > [!NOTE]
 > Dieses README beschreibt die Einrichtung des Docker-Stacks, die Jellyfin-Einstellungen und die Wartung.
 
