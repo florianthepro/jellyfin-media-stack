@@ -69,6 +69,10 @@ cd /opt/jfms && sudo mkdir -p ./config/iptv-epg/public && sudo curl -fL "https:/
 ```
 https://raw.githubusercontent.com/florianthepro/jellyfin-media-stack/main/src/livetv/channels.m3u
 ```
+#### XMLTV URL
+```
+http://iptv-epg:3000/guide.xml
+```
 
 ---
 
