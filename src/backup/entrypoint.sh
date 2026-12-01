@@ -1,5 +1,6 @@
 #!/bin/sh
 set -eu
+#https://github.com/florianthepro/jellyfin-media-stack/blob/main/src/backup/entrypoint.sh
 
 # Installiert GNU tar (für ACLs/Xattrs) und Zeitzonen-Daten in Alpine
 apk add --no-cache tar tzdata >/dev/null 2>&1
