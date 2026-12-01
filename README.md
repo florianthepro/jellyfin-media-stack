@@ -61,7 +61,7 @@ Da es sich um ein Netzwerk-Dateisystem handelt, **muss** die Echtzeitüberwachun
 ### IPTV / M3U-Tuner
 #### channels.xml` lokal kopiren
 ```
-sudo mkdir -p /opt/jfms/config/iptv-epg/public && sudo curl -fL "https://raw.githubusercontent.com/florianthepro/jellyfin-media-stack/main/src/livetv/channels.xml" -o /opt/jfms/config/iptv-epg/public/channels.xml
+sudo mkdir -p /opt/jfms/config/iptv-epg/public && sudo curl -fL "https://raw.githubusercontent.com/florianthepro/jellyfin-media-stack/main/src/livetv/channels_v2.xml" -o /opt/jfms/config/iptv-epg/public/channels.xml && cd /opt/jfms/ && sudo docker compose restart iptv-epg
 ```
 #### M3U Tuner URL
 ```
