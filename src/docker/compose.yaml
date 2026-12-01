@@ -67,7 +67,7 @@ services:
       - "./config:/backup-src/config:ro"
       - "./compose.yaml:/backup-src/compose.yaml:ro"
       - "./.env:/backup-src/.env:ro"
-      - "${RCLONE_CONF_DIR}:/backup-src/rclone:ro"
+      - "/var/lib/docker-plugins/rclone/config:/backup-src/rclone:ro"
       - "${BACKUP_DIR}:/backup-dest"
     restart: unless-stopped
 volumes:
