@@ -7,4 +7,7 @@ $p="$HOME\.gamdl\config.yml"; $bak="$p.bak"; Copy-Item $p $bak -Force; $s=[IO.Fi
 
 3: gamdl auth -> media-user-token `<insert>Cookie-Editor</insert>`
 
-4: gamdl library --output-dir "C:\Users`<insert>Benutzer</insert>`\Music\gamdl\" --library-auto-select albums,playlists,songs,music-videos
+4: Download:
+```
+gamdl library --output-dir "C:\Users`<insert>Benutzer</insert>`\Music\gamdl\" --library-auto-select albums,playlists,songs,music-videos
+```
