@@ -9,5 +9,6 @@ $p="$HOME\.gamdl\config.yml"; $bak="$p.bak"; Copy-Item $p $bak -Force; $s=[IO.Fi
 
 4: Download:
 ```
-gamdl library --output-dir "C:\Users`<insert>Benutzer</insert>`\Music\gamdl\" --library-auto-select albums,playlists,songs,music-videos
+gamdl library
 ```
+-> Libery -> `Strg+A`
