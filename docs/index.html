@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Jellyfin Musik-Apps – Finaler Vergleich</title>
+<style>
+  :root {
+    --bg: #0f0f12; --surface: #1a1a1f; --surface2: #24242b; --border: #2e2e38;
+    --text: #e8e8ed; --text-dim: #9a9aa8; --accent: #FA243C; --accent-dim: rgba(250,36,60,0.15);
+    --green: #30d158; --yellow: #ffd60a; --orange: #ff9f0a; --blue: #0a84ff;
+    --radius: 14px; --font: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: var(--font); background: var(--bg); color: var(--text); min-height: 100vh; -webkit-font-smoothing: antialiased; }
+
+  .header { padding: 24px 16px 12px; max-width: 900px; margin: 0 auto; }
+  .header h1 { font-size: 28px; font-weight: 800; letter-spacing: -0.5px; line-height: 1.15; }
+  .header h1 span { color: var(--accent); }
+  .header p { margin-top: 6px; font-size: 14px; color: var(--text-dim); line-height: 1.5; }
+
+  /* ── Filter Panel (collapsible) ── */
+  .filter-panel { max-width: 900px; margin: 0 auto 8px; padding: 0 16px; }
+  .filter-panel summary {
+    list-style: none; cursor: pointer;
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 14px 16px; display: flex; align-items: center; gap: 10px;
+    font-size: 15px; font-weight: 600; user-select: none;
+    transition: border-color 0.2s;
+  }
+  .filter-panel summary::-webkit-details-marker { display: none; }
+  .filter-panel summary::marker { content: ''; }
+  .filter-panel summary:hover { border-color: #3a3a46; }
+  .filter-panel[open] summary { border-radius: var(--radius) var(--radius) 0 0; border-bottom-color: transparent; }
+  .filter-summary-icon { font-size: 16px; }
+  .filter-summary-text { flex: 1; }
+  .filter-summary-count {
+    font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 12px;
+    background: var(--surface2); color: var(--text-dim);
+  }
+  .filter-summary-count.active { background: var(--accent); color: #fff; }
+  .filter-summary-arrow { font-size: 12px; color: var(--text-dim); transition: transform 0.2s; }
+  .filter-panel[open] .filter-summary-arrow { transform: rotate(180deg); }
+
+  .filter-content {
+    background: var(--surface); border: 1px solid var(--border); border-top: none;
+    border-radius: 0 0 var(--radius) var(--radius);
+    padding: 16px; display: flex; flex-direction: column; gap: 14px;
+  }
+  .filter-group { display: flex; flex-direction: column; gap: 8px; }
+  .filter-group-label {
+    font-size: 11px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.8px; color: var(--text-dim);
+  }
+  .filter-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    padding: 7px 13px; border-radius: 20px; border: 1.5px solid var(--border);
+    background: transparent; color: var(--text-dim); font-size: 13px; font-weight: 500;
+    font-family: var(--font); cursor: pointer; transition: all 0.15s; white-space: nowrap;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .chip.active { border-color: var(--accent); background: var(--accent); color: #fff; }
+  .chip:hover:not(.active) { border-color: var(--text-dim); color: var(--text); }
+
+  /* ── Results Bar ── */
+  .results-bar {
+    max-width: 900px; margin: 0 auto; padding: 12px 16px 8px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .results-count { font-size: 13px; color: var(--text-dim); font-weight: 500; }
+  .results-count strong { color: var(--text); }
+  .reset-btn {
+    background: none; border: none; color: var(--accent); font-size: 13px; font-weight: 600;
+    font-family: var(--font); cursor: pointer; padding: 6px 10px; border-radius: 8px;
+  }
+  .reset-btn:hover { background: var(--accent-dim); }
+
+  /* ── App Cards ── */
+  .apps-container {
+    max-width: 900px; margin: 0 auto; padding: 0 16px 100px;
+    display: flex; flex-direction: column; gap: 14px;
+  }
+  .app-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); overflow: hidden; transition: border-color 0.2s;
+  }
+  .app-card:hover { border-color: #3a3a46; }
+  .app-header { display: flex; gap: 14px; padding: 16px 16px 12px; align-items: flex-start; }
+  .app-icon {
+    width: 56px; height: 56px; border-radius: 13px; flex-shrink: 0;
+    background: var(--surface2); display: flex; align-items: center; justify-content: center;
+    font-size: 26px; overflow: hidden;
+  }
+  .app-icon img { width: 100%; height: 100%; object-fit: cover; border-radius: 13px; }
+  .app-info { flex: 1; min-width: 0; }
+  .app-name { font-size: 18px; font-weight: 700; letter-spacing: -0.3px; margin-bottom: 3px; }
+  .app-tagline { font-size: 13px; color: var(--text-dim); line-height: 1.4; margin-bottom: 6px; }
+  .app-platforms { display: flex; gap: 5px; flex-wrap: wrap; }
+  .platform-badge {
+    font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;
+    padding: 3px 8px; border-radius: 6px; background: var(--surface2); color: var(--text-dim);
+  }
+  .platform-badge.ios { background: rgba(10,132,255,0.15); color: var(--blue); }
+  .platform-badge.android { background: rgba(48,209,88,0.12); color: var(--green); }
+  .platform-badge.both { background: rgba(255,214,10,0.12); color: var(--yellow); }
+
+  /* ── Ratings ── */
+  .ratings-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+    gap: 1px; background: var(--border); margin: 0 16px;
+    border-radius: 10px; overflow: hidden;
+  }
+  .rating-item { background: var(--surface); padding: 10px 12px; }
+  .rating-label {
+    font-size: 10px; font-weight: 600; text-transform: uppercase;
+    letter-spacing: 0.5px; color: var(--text-dim); margin-bottom: 6px;
+  }
+  .rating-bar { display: flex; gap: 3px; margin-bottom: 4px; }
+  .rating-dot { height: 6px; flex: 1; border-radius: 3px; background: var(--surface2); }
+  .rating-dot.filled.high { background: var(--green); }
+  .rating-dot.filled.mid { background: var(--yellow); }
+  .rating-dot.filled.low { background: var(--orange); }
+  .rating-text { font-size: 11px; color: var(--text-dim); line-height: 1.3; }
+
+  /* ── Safety ── */
+  .safety-section {
+    margin: 10px 16px 0; padding: 10px 12px; border-radius: 10px;
+    font-size: 12px; line-height: 1.45; display: flex; gap: 8px; align-items: flex-start;
+  }
+  .safety-section.safe { background: rgba(48,209,88,0.08); color: var(--green); }
+  .safety-section.caution { background: rgba(255,214,10,0.08); color: var(--yellow); }
+  .safety-section .safety-icon { flex-shrink: 0; font-size: 15px; margin-top: 1px; }
+  .safety-section .safety-text { flex: 1; }
+  .safety-section .safety-text strong { font-weight: 700; }
+
+  /* ── Store Links ── */
+  .store-links { display: flex; gap: 8px; padding: 12px 16px 16px; flex-wrap: wrap; }
+  .store-btn {
+    display: inline-flex; align-items: center; gap: 6px; padding: 9px 16px;
+    border-radius: 10px; font-size: 13px; font-weight: 600; font-family: var(--font);
+    text-decoration: none; transition: opacity 0.15s;
+  }
+  .store-btn:hover { opacity: 0.8; }
+  .store-btn.play { background: var(--green); color: #000; }
+  .store-btn.appstore { background: var(--blue); color: #fff; }
+  .store-btn.fdroid { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+
+  /* ── States ── */
+  .empty-state, .loading-state, .error-state {
+    text-align: center; padding: 60px 24px; color: var(--text-dim);
+  }
+  .empty-state .icon, .error-state .icon { font-size: 48px; margin-bottom: 12px; }
+  .empty-state p, .error-state p, .loading-state p { font-size: 15px; line-height: 1.5; }
+  .loading-spinner {
+    width: 32px; height: 32px; border: 3px solid var(--border);
+    border-top-color: var(--accent); border-radius: 50%;
+    margin: 0 auto 16px; animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .error-state code {
+    background: var(--surface2); padding: 2px 6px; border-radius: 4px;
+    font-size: 13px; color: var(--accent);
+  }
+
+  .footer {
+    text-align: center; padding: 24px 16px 40px; font-size: 11px; color: var(--text-dim);
+    line-height: 1.6; max-width: 900px; margin: 0 auto;
+  }
+  .hidden { display: none !important; }
+
+  @media (max-width: 480px) {
+    .header h1 { font-size: 22px; }
+    .ratings-grid { grid-template-columns: repeat(2, 1fr); }
+    .app-header { padding: 14px 14px 10px; }
+    .app-icon { width: 48px; height: 48px; font-size: 22px; }
+    .app-name { font-size: 16px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Jellyfin <span>Musik-Apps</span></h1>
+  <p>Kostenlose, musik-spezialisierte Clients im finalen Vergleich.</p>
+</div>
+
+<details class="filter-panel" id="filterPanel">
+  <summary>
+    <span class="filter-summary-icon">⚙️</span>
+    <span class="filter-summary-text">Filter</span>
+    <span class="filter-summary-count" id="filterCount">Alle</span>
+    <span class="filter-summary-arrow">▾</span>
+  </summary>
+  <div class="filter-content" id="filterContent"></div>
+</details>
+
+<div class="results-bar">
+  <div class="results-count"><strong id="count">–</strong> Apps</div>
+  <button class="reset-btn" onclick="resetFilters()">Zurücksetzen</button>
+</div>
+
+<div id="app-state">
+  <div class="loading-state">
+    <div class="loading-spinner"></div>
+    <p>Lade Apps…</p>
+  </div>
+</div>
+
+<div class="apps-container hidden" id="apps-container"></div>
+
+<div class="footer">
+  Ratings sind Einschätzungen relativ zum Ziel (z. B. „Apple-Music-Look"). <strong>Sicher</strong> = Open Source, kein Tracking, keine Datenweitergabe. <strong>Vorsicht</strong> = minimale Datenerhebung oder Intransparenz.
+</div>
+
+<script>
+const state = { platform: 'all', safety: 'all', features: 'all', usability: 'all', clean: 'all', apple: 'all', spotify: 'all' };
+
+const FILTER_DEFS = [
+  { key: 'platform', label: 'Plattform', options: [
+    { v: 'all', l: 'Alle' }, { v: 'ios', l: 'iOS' }, { v: 'android', l: 'Android' }, { v: 'both', l: 'Beide' }
+  ]},
+  { key: 'safety', label: 'Sicherheit', options: [
+    { v: 'all', l: 'Alle' }, { v: 'safe', l: '✅ Sicher' }, { v: 'caution', l: '⚠️ Vorsicht' }
+  ]},
+  { key: 'features', label: 'Funktionsumfang', options: [
+    { v: 'all', l: 'Alle' }, { v: 'high', l: 'Hoch' }, { v: 'mid', l: 'Mittel' }, { v: 'low', l: 'Niedrig' }
+  ]},
+  { key: 'usability', label: 'Usability', options: [
+    { v: 'all', l: 'Alle' }, { v: 'high', l: 'Sehr einfach' }, { v: 'mid', l: 'Mittel' }, { v: 'low', l: 'Komplex' }
+  ]},
+  { key: 'clean', label: 'Aufgeräumtheit', options: [
+    { v: 'all', l: 'Alle' }, { v: 'high', l: 'Sehr aufgeräumt' }, { v: 'mid', l: 'Mittel' }, { v: 'low', l: 'Überladen' }
+  ]},
+  { key: 'apple', label: 'Apple-Look', options: [
+    { v: 'all', l: 'Alle' }, { v: 'high', l: 'Sehr ähnlich' }, { v: 'mid', l: 'Etwas' }, { v: 'low', l: 'Kaum' }
+  ]},
+  { key: 'spotify', label: 'Spotify-Look', options: [
+    { v: 'all', l: 'Alle' }, { v: 'high', l: 'Sehr ähnlich' }, { v: 'mid', l: 'Etwas' }, { v: 'low', l: 'Kaum' }
+  ]}
+];
+
+const RATING_LABELS = {
+  features: { high: 'Sehr umfangreich', mid: 'Solide', low: 'Minimalistisch' },
+  usability: { high: 'Sehr einfach', mid: 'Mittel', low: 'Komplex' },
+  clean: { high: 'Sehr aufgeräumt', mid: 'Mittel', low: 'Überladen' },
+  apple: { high: 'Sehr ähnlich', mid: 'Etwas ähnlich', low: 'Kaum ähnlich' },
+  spotify: { high: 'Sehr ähnlich', mid: 'Etwas ähnlich', low: 'Kaum ähnlich' }
+};
+
+let apps = [];
+
+function loadFromURL() {
+  const params = new URLSearchParams(window.location.search);
+  Object.keys(state).forEach(key => {
+    if (params.has(key) && params.get(key) !== 'all') state[key] = params.get(key);
+  });
+}
+
+function saveToURL() {
+  const params = new URLSearchParams();
+  Object.entries(state).forEach(([k, v]) => { if (v !== 'all') params.set(k, v); });
+  const url = params.toString() ? `?${params.toString()}` : window.location.pathname;
+  history.replaceState(null, '', url);
+}
+
+function renderFilters() {
+  const container = document.getElementById('filterContent');
+  container.innerHTML = '';
+  FILTER_DEFS.forEach(def => {
+    const group = document.createElement('div');
+    group.className = 'filter-group';
+    const label = document.createElement('div');
+    label.className = 'filter-group-label';
+    label.textContent = def.label;
+    group.appendChild(label);
+
+    const chips = document.createElement('div');
+    chips.className = 'filter-chips';
+    def.options.forEach(opt => {
+      const btn = document.createElement('button');
+      btn.className = 'chip' + (state[def.key] === opt.v ? ' active' : '');
+      btn.textContent = opt.l;
+      btn.dataset.value = opt.v;
+      btn.onclick = () => {
+        state[def.key] = opt.v;
+        chips.querySelectorAll('.chip').forEach(c => c.classList.toggle('active', c.dataset.value === opt.v));
+        saveToURL();
+        updateFilterSummary();
+        applyFilters();
+      };
+      chips.appendChild(btn);
+    });
+    group.appendChild(chips);
+    container.appendChild(group);
+  });
+  updateFilterSummary();
+}
+
+function updateFilterSummary() {
+  const activeCount = Object.entries(state).filter(([_, v]) => v !== 'all').length;
+  const el = document.getElementById('filterCount');
+  if (activeCount === 0) {
+    el.textContent = 'Alle';
+    el.classList.remove('active');
+  } else {
+    el.textContent = `${activeCount} aktiv`;
+    el.classList.add('active');
+  }
+}
+
+const iconCache = {};
+
+async function resolveIcon(app) {
+  if (app.iconUrl) return app.iconUrl;
+  if (iconCache[app.id]) return iconCache[app.id];
+  if (app.platforms.includes('ios')) {
+    try {
+      const res = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(app.name)}&entity=software&limit=1`);
+      const data = await res.json();
+      const art = data.results?.[0]?.artworkUrl100;
+      if (art) {
+        const hi = art.replace('100x100bb', '200x200bb').replace('100x100', '200x200');
+        iconCache[app.id] = hi;
+        return hi;
+      }
+    } catch (e) {}
+  }
+  return null;
+}
+
+async function renderApps() {
+  const container = document.getElementById('apps-container');
+  container.innerHTML = '';
+  for (const app of apps) {
+    const card = document.createElement('div');
+    card.className = 'app-card';
+    card.dataset.platform = app.platforms.includes('ios') && app.platforms.includes('android') ? 'both' : (app.platforms[0] || '');
+    card.dataset.safety = app.safety;
+    Object.entries(app.ratings || {}).forEach(([k, v]) => { card.dataset[k] = v; });
+
+    const header = document.createElement('div');
+    header.className = 'app-header';
+
+    const iconDiv = document.createElement('div');
+    iconDiv.className = 'app-icon';
+    iconDiv.textContent = app.iconFallback || '🎵';
+    header.appendChild(iconDiv);
+    resolveIcon(app).then(url => {
+      if (url) {
+        iconDiv.innerHTML = '';
+        const img = document.createElement('img');
+        img.src = url;
+        img.alt = app.name;
+        img.onerror = () => { iconDiv.textContent = app.iconFallback || '🎵'; };
+        iconDiv.appendChild(img);
+      }
+    });
+
+    const info = document.createElement('div');
+    info.className = 'app-info';
+    const name = document.createElement('div');
+    name.className = 'app-name';
+    name.textContent = app.name;
+    const tag = document.createElement('div');
+    tag.className = 'app-tagline';
+    tag.textContent = app.tagline || '';
+    const platforms = document.createElement('div');
+    platforms.className = 'app-platforms';
+    const pBadge = document.createElement('span');
+    const isBoth = app.platforms.length > 1;
+    pBadge.className = 'platform-badge ' + (isBoth ? 'both' : app.platforms[0]);
+    pBadge.textContent = isBoth ? 'iOS + Android' : app.platforms[0] === 'ios' ? 'iOS' : 'Android';
+    platforms.appendChild(pBadge);
+    info.append(name, tag, platforms);
+    header.appendChild(info);
+    card.appendChild(header);
+
+    if (app.ratings) {
+      const grid = document.createElement('div');
+      grid.className = 'ratings-grid';
+      const ratingOrder = ['features', 'usability', 'clean', 'apple', 'spotify'];
+      const ratingNames = { features: 'Funktionen', usability: 'Usability', clean: 'Aufgeräumt', apple: 'Apple-Look', spotify: 'Spotify-Look' };
+      ratingOrder.forEach(key => {
+        const val = app.ratings[key];
+        if (!val) return;
+        const item = document.createElement('div');
+        item.className = 'rating-item';
+        const lbl = document.createElement('div');
+        lbl.className = 'rating-label';
+        lbl.textContent = ratingNames[key];
+        const bar = document.createElement('div');
+        bar.className = 'rating-bar';
+        const fillCount = val === 'high' ? 5 : val === 'mid' ? 3 : 2;
+        for (let i = 0; i < 5; i++) {
+          const dot = document.createElement('div');
+          dot.className = 'rating-dot' + (i < fillCount ? ' filled ' + val : '');
+          bar.appendChild(dot);
+        }
+        const txt = document.createElement('div');
+        txt.className = 'rating-text';
+        txt.textContent = RATING_LABELS[key]?.[val] || val;
+        item.append(lbl, bar, txt);
+        grid.appendChild(item);
+      });
+      card.appendChild(grid);
+    }
+
+    if (app.safety && app.safetyNote) {
+      const safety = document.createElement('div');
+      safety.className = 'safety-section ' + app.safety;
+      const icon = document.createElement('div');
+      icon.className = 'safety-icon';
+      icon.textContent = app.safety === 'safe' ? '🔒' : '⚠️';
+      const text = document.createElement('div');
+      text.className = 'safety-text';
+      const strong = document.createElement('strong');
+      strong.textContent = (app.safety === 'safe' ? 'Sicher. ' : 'Vorsicht. ');
+      text.appendChild(strong);
+      text.appendChild(document.createTextNode(app.safetyNote));
+      safety.append(icon, text);
+      card.appendChild(safety);
+    }
+
+    if (app.stores) {
+      const links = document.createElement('div');
+      links.className = 'store-links';
+      if (app.stores.ios) {
+        const a = document.createElement('a');
+        a.href = app.stores.ios; a.target = '_blank'; a.rel = 'noopener';
+        a.className = 'store-btn appstore'; a.textContent = '🍏 App Store';
+        links.appendChild(a);
+      }
+      if (app.stores.android) {
+        const a = document.createElement('a');
+        a.href = app.stores.android; a.target = '_blank'; a.rel = 'noopener';
+        a.className = 'store-btn play'; a.textContent = '▶ Google Play';
+        links.appendChild(a);
+      }
+      if (app.stores.fdroid) {
+        const a = document.createElement('a');
+        a.href = app.stores.fdroid; a.target = '_blank'; a.rel = 'noopener';
+        a.className = 'store-btn fdroid'; a.textContent = '📦 F-Droid';
+        links.appendChild(a);
+      }
+      card.appendChild(links);
+    }
+
+    container.appendChild(card);
+  }
+  applyFilters();
+}
+
+function applyFilters() {
+  const cards = document.querySelectorAll('.app-card');
+  let visible = 0;
+  cards.forEach(card => {
+    let show = true;
+    if (state.platform !== 'all') {
+      const p = card.dataset.platform;
+      if (state.platform === 'both' && p !== 'both') show = false;
+      if (state.platform === 'ios' && p !== 'ios' && p !== 'both') show = false;
+      if (state.platform === 'android' && p !== 'android' && p !== 'both') show = false;
+    }
+    ['safety', 'features', 'usability', 'clean', 'apple', 'spotify'].forEach(k => {
+      if (state[k] !== 'all' && card.dataset[k] !== state[k]) show = false;
+    });
+    card.classList.toggle('hidden', !show);
+    if (show) visible++;
+  });
+  document.getElementById('count').textContent = visible;
+  document.getElementById('apps-container').classList.toggle('hidden', visible === 0);
+  let empty = document.querySelector('.empty-state');
+  if (visible === 0 && !empty) {
+    empty = document.createElement('div');
+    empty.className = 'empty-state';
+    empty.innerHTML = '<div class="icon">🔍</div><p>Keine Apps passen zu deinen Filtern.</p>';
+    document.getElementById('apps-container').after(empty);
+  } else if (visible > 0 && empty) {
+    empty.remove();
+  }
+}
+
+function resetFilters() {
+  Object.keys(state).forEach(k => state[k] = 'all');
+  saveToURL();
+  document.querySelectorAll('#filterContent .filter-group').forEach((group, i) => {
+    const key = FILTER_DEFS[i].key;
+    group.querySelectorAll('.chip').forEach(c => c.classList.toggle('active', c.dataset.value === 'all'));
+    state[key] = 'all';
+  });
+  updateFilterSummary();
+  applyFilters();
+}
+
+async function init() {
+  loadFromURL();
+  renderFilters();
+
+  try {
+    const res = await fetch('data.json');
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    apps = data.apps || [];
+    document.getElementById('app-state').remove();
+    document.getElementById('apps-container').classList.remove('hidden');
+    await renderApps();
+  } catch (err) {
+    document.getElementById('app-state').innerHTML = `
+      <div class="error-state">
+        <div class="icon">⚠️</div>
+        <p><strong>Konnte data.json nicht laden.</strong><br><br>
+        Wenn du die Seite per Doppelklick (file://) öffnest, blockiert der Browser den Zugriff.<br>
+        Starte einen lokalen Server im selben Ordner:<br>
+        <code>python -m http.server</code><br>
+        und öffne <code>http://localhost:8000</code>.</p>
+      </div>`;
+  }
+}
+
+init();
+</script>
+</body>
+</html>
