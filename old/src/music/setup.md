@@ -11,6 +11,13 @@ gamdl library
 - Libery: -> media-user-token (you get it via app `Cookie-Editor` (App store) -> `Strg+A`
 
 3: Nach Durchlauf auf fehler Prüfen:
+<!--
+Damit der Befehl immer nur den letzten Lauf sieht, überschreibe das Log bei jedem Lauf:
+```
+gamdl library --library-auto-select 2>&1 | Out-File -FilePath "$HOME\gamdl-last.log" -Encoding utf8
+```
+Befehl für windows anpassen
+-->
 ```
 $log="$HOME\gamdl-last.log"; if(-not(Test-Path $log)){throw "Log nicht gefunden: $log"}; [Console]::OutputEncoding=[Text.UTF8Encoding]::new(); $raw=[IO.File]::ReadAllText($log); $idx=$raw.LastIndexOf("Gamdl "); if($idx -gt 0){$raw=$raw.Substring($idx)}; $lines=$raw -split "`r?`n"; $fails=@(); for($i=0;$i -lt $lines.Count;$i++){ if($lines[$i] -match '✗\s+(.+)$'){ $title=$matches[1].Trim(); $err=$null; for($j=$i+1;$j -lt $lines.Count;$j++){ if($lines[$j] -match '✗\s+'){break}; if($lines[$j] -match '^([\w.]+(?:Error|Exception)):\s*(.+)$'){ $err="$($matches[1]): $($matches[2])" } }; $fails+=[pscustomobject]@{Track=$title;Error=$err} } }; if($fails.Count -eq 0){ Write-Host "✅ Keine fehlgeschlagenen Tracks im letzten Lauf." } else { Write-Host "=== $($fails.Count) fehlgeschlagene Tracks (letzter Lauf) ==="; $fails | Format-Table -AutoSize -Wrap; Write-Host "`n--- Gruppiert nach Fehler ---"; $fails | Group-Object Error | ForEach-Object { Write-Host "[$($_.Count)x] $($_.Name)"; $_.Group | ForEach-Object { Write-Host "   • $($_.Track)" } }; Write-Host "`n--- Titel zum manuellen Nachladen ---"; ($fails.Track -join "`n") }
 ```
