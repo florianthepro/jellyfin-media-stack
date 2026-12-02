@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Jellyfin Musik-Apps – Finaler Vergleich</title>
+<style>
+  :root {
+    --bg: #0f0f12; --surface: #1a1a1f; --surface2: #24242b; --border: #2e2e38;
+    --text: #e8e8ed; --text-dim: #9a9aa8; --accent: #FA243C; --accent-dim: rgba(250,36,60,0.15);
+    --green: #30d158; --yellow: #ffd60a; --orange: #ff9f0a; --red: #ff453a; --blue: #0a84ff;
+    --radius: 14px; --font: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: var(--font); background: var(--bg); color: var(--text); min-height: 100vh; -webkit-font-smoothing: antialiased; }
+
+  .header { padding: 24px 16px 8px; max-width: 900px; margin: 0 auto; }
+  .header h1 { font-size: 28px; font-weight: 800; letter-spacing: -0.5px; line-height: 1.15; }
+  .header h1 span { color: var(--accent); }
+  .header p { margin-top: 6px; font-size: 14px; color: var(--text-dim); line-height: 1.5; }
+
+  .device-switch { display: flex; gap: 8px; margin: 16px auto 0; max-width: 900px; padding: 0 16px; }
+  .device-btn { flex: 1; padding: 10px 12px; border: 1.5px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text-dim); font-size: 14px; font-weight: 600; font-family: var(--font); cursor: pointer; transition: all 0.2s; display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .device-btn.active { border-color: var(--accent); background: var(--accent-dim); color: var(--accent); }
+  .device-btn:hover { border-color: var(--text-dim); }
+
+  .filters { max-width: 900px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .filter-group { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; }
+  .filter-group-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: var(--text-dim); margin-bottom: 10px; }
+  .filter-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { padding: 7px 13px; border-radius: 20px; border: 1.5px solid var(--border); background: transparent; color: var(--text-dim); font-size: 13px; font-weight: 500; font-family: var(--font); cursor: pointer; transition: all 0.15s; white-space: nowrap; -webkit-tap-highlight-color: transparent; }
+  .chip.active { border-color: var(--accent); background: var(--accent); color: #fff; }
+  .chip:hover:not(.active) { border-color: var(--text-dim); color: var(--text); }
+
+  .results-bar { max-width: 900px; margin: 0 auto; padding: 8px 16px 12px; display: flex; justify-content: space-between; align-items: center; }
+  .results-count { font-size: 13px; color: var(--text-dim); font-weight: 500; }
+  .results-count strong { color: var(--text); }
+  .reset-btn { background: none; border: none; color: var(--accent); font-size: 13px; font-weight: 600; font-family: var(--font); cursor: pointer; padding: 6px 10px; border-radius: 8px; }
+  .reset-btn:hover { background: var(--accent-dim); }
+
+  .apps-container { max-width: 900px; margin: 0 auto; padding: 0 16px 100px; display: flex; flex-direction: column; gap: 14px; }
+  .app-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; transition: border-color 0.2s; }
+  .app-card:hover { border-color: #3a3a46; }
+  .app-header { display: flex; gap: 14px; padding: 16px 16px 12px; align-items: flex-start; }
+  .app-icon { width: 56px; height: 56px; border-radius: 13px; flex-shrink: 0; background: var(--surface2); display: flex; align-items: center; justify-content: center; font-size: 26px; overflow: hidden; }
+  .app-icon img { width: 100%; height: 100%; object-fit: cover; border-radius: 13px; }
+  .app-info { flex: 1; min-width: 0; }
+  .app-name { font-size: 18px; font-weight: 700; letter-spacing: -0.3px; margin-bottom: 3px; }
+  .app-tagline { font-size: 13px; color: var(--text-dim); line-height: 1.4; margin-bottom: 6px; }
+  .app-platforms { display: flex; gap: 5px; flex-wrap: wrap; }
+  .platform-badge { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; padding: 3px 8px; border-radius: 6px; background: var(--surface2); color: var(--text-dim); }
+  .platform-badge.ios { background: rgba(10,132,255,0.15); color: var(--blue); }
+  .platform-badge.android { background: rgba(48,209,88,0.12); color: var(--green); }
+  .platform-badge.both { background: rgba(255,214,10,0.12); color: var(--yellow); }
+
+  .ratings-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 1px; background: var(--border); margin: 0 16px; border-radius: 10px; overflow: hidden; }
+  .rating-item { background: var(--surface); padding: 10px 12px; }
+  .rating-label { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-dim); margin-bottom: 6px; }
+  .rating-bar { display: flex; gap: 3px; margin-bottom: 4px; }
+  .rating-dot { height: 6px; flex: 1; border-radius: 3px; background: var(--surface2); }
+  .rating-dot.filled { background: var(--accent); }
+  .rating-dot.filled.high { background: var(--green); }
+  .rating-dot.filled.mid { background: var(--yellow); }
+  .rating-dot.filled.low { background: var(--orange); }
+  .rating-text { font-size: 11px; color: var(--text-dim); line-height: 1.3; }
+
+  .safety-section { margin: 10px 16px 0; padding: 10px 12px; border-radius: 10px; font-size: 12px; line-height: 1.45; display: flex; gap: 8px; align-items: flex-start; }
+  .safety-section.safe { background: rgba(48,209,88,0.08); color: var(--green); }
+  .safety-section.caution { background: rgba(255,214,10,0.08); color: var(--yellow); }
+  .safety-section.unsafe { background: rgba(255,69,58,0.08); color: var(--red); }
+  .safety-section .safety-icon { flex-shrink: 0; font-size: 15px; margin-top: 1px; }
+  .safety-section .safety-text { flex: 1; }
+  .safety-section .safety-text strong { font-weight: 700; }
+
+  .store-links { display: flex; gap: 8px; padding: 12px 16px 16px; flex-wrap: wrap; }
+  .store-btn { display: inline-flex; align-items: center; gap: 6px; padding: 9px 16px; border-radius: 10px; font-size: 13px; font-weight: 600; font-family: var(--font); text-decoration: none; transition: opacity 0.15s; }
+  .store-btn:hover { opacity: 0.8; }
+  .store-btn.play { background: var(--green); color: #000; }
+  .store-btn.appstore { background: var(--blue); color: #fff; }
+  .store-btn.fdroid { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+  .store-btn.github { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+
+  .empty-state { text-align: center; padding: 60px 24px; color: var(--text-dim); }
+  .empty-state .icon { font-size: 48px; margin-bottom: 12px; }
+  .empty-state p { font-size: 15px; line-height: 1.5; }
+  .footer { text-align: center; padding: 24px 16px 40px; font-size: 11px; color: var(--text-dim); line-height: 1.6; max-width: 900px; margin: 0 auto; }
+  .hidden { display: none !important; }
+
+  @media (max-width: 480px) {
+    .header h1 { font-size: 22px; }
+    .ratings-grid { grid-template-columns: repeat(2, 1fr); }
+    .app-header { padding: 14px 14px 10px; }
+    .app-icon { width: 48px; height: 48px; font-size: 22px; }
+    .app-name { font-size: 16px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Jellyfin <span>Musik-Apps</span></h1>
+  <p>Kostenlose, musik-spezialisierte Clients im finalen Vergleich – filterbar nach Plattform, Sicherheit, Funktionen und Look.</p>
+</div>
+
+<div class="device-switch">
+  <button class="device-btn active" data-device="all" onclick="setDevice('all')">🌐 Alle</button>
+  <button class="device-btn" data-device="ios" onclick="setDevice('ios')">🍏 iOS</button>
+  <button class="device-btn" data-device="android" onclick="setDevice('android')">🤖 Android</button>
+</div>
+
+<div class="filters">
+  <div class="filter-group">
+    <div class="filter-group-label">Plattform</div>
+    <div class="filter-chips" id="filter-platform">
+      <button class="chip active" data-value="all">Alle</button>
+      <button class="chip" data-value="both">Beide (iOS + Android)</button>
+      <button class="chip" data-value="ios">Nur iOS</button>
+      <button class="chip" data-value="android">Nur Android</button>
+    </div>
+  </div>
+  <div class="filter-group">
+    <div class="filter-group-label">Sicherheit</div>
+    <div class="filter-chips" id="filter-safety">
+      <button class="chip active" data-value="all">Alle</button>
+      <button class="chip" data-value="safe">✅ Sicher</button>
+      <button class="chip" data-value="caution">⚠️ Vorsicht</button>
+    </div>
+  </div>
+  <div class="filter-group">
+    <div class="filter-group-label">Funktionsumfang</div>
+    <div class="filter-chips" id="filter-features">
+      <button class="chip active" data-value="all">Alle</button>
+      <button class="chip" data-value="high">Sehr umfangreich</button>
+      <button class="chip" data-value="mid">Solide</button>
+      <button class="chip" data-value="low">Minimalistisch</button>
+    </div>
+  </div>
+  <div class="filter-group">
+    <div class="filter-group-label">Einfachheit / Usability</div>
+    <div class="filter-chips" id="filter-usability">
+      <button class="chip active" data-value="all">Alle</button>
+      <button class="chip" data-value="high">Sehr einfach</button>
+      <button class="chip" data-value="mid">Mittel</button>
+      <button class="chip" data-value="low">Komplex</button>
+    </div>
+  </div>
+  <div class="filter-group">
+    <div class="filter-group-label">Aufgeräumtheit</div>
+    <div class="filter-chips" id="filter-clean">
+      <button class="chip active" data-value="all">Alle</button>
+      <button class="chip" data-value="high">Sehr aufgeräumt</button>
+      <button class="chip" data-value="mid">Mittel</button>
+      <button class="chip" data-value="low">Überladen</button>
+    </div>
+  </div>
+  <div class="filter-group">
+    <div class="filter-group-label">Apple-Music-Ähnlichkeit</div>
+    <div class="filter-chips" id="filter-apple">
+      <button class="chip active" data-value="all">Alle</button>
+      <button class="chip" data-value="high">Sehr ähnlich</button>
+      <button class="chip" data-value="mid">Etwas ähnlich</button>
+      <button class="chip" data-value="low">Kaum ähnlich</button>
+    </div>
+  </div>
+  <div class="filter-group">
+    <div class="filter-group-label">Spotify-Ähnlichkeit</div>
+    <div class="filter-chips" id="filter-spotify">
+      <button class="chip active" data-value="all">Alle</button>
+      <button class="chip" data-value="high">Sehr ähnlich</button>
+      <button class="chip" data-value="mid">Etwas ähnlich</button>
+      <button class="chip" data-value="low">Kaum ähnlich</button>
+    </div>
+  </div>
+</div>
+
+<div class="results-bar">
+  <div class="results-count"><strong id="count">0</strong> Apps gefunden</div>
+  <button class="reset-btn" onclick="resetFilters()">Filter zurücksetzen</button>
+</div>
+
+<div class="apps-container" id="apps-container">
+
+  <!-- Finamp -->
+  <div class="app-card" data-platform="both" data-safety="safe" data-features="high" data-usability="mid" data-clean="mid" data-apple="mid" data-spotify="high">
+    <div class="app-header">
+      <div class="app-icon">🎵</div>
+      <div class="app-info">
+        <div class="app-name">Finamp</div>
+        <div class="app-tagline">Der Community-Standard – kostenlos, Open Source, riesiger Funktionsumfang.</div>
+        <div class="app-platforms"><span class="platform-badge both">iOS + Android</span></div>
+      </div>
+    </div>
+    <div class="ratings-grid">
+      <div class="rating-item"><div class="rating-label">Funktionen</div><div class="rating-bar"><div class="rating-dot filled high"></div><div class="rating-dot filled high"></div><div class="rating-dot filled high"></div><div class="rating-dot filled mid"></div><div class="rating-dot"></div></div><div class="rating-text">Sehr umfangreich</div></div>
+      <div class="rating-item"><div class="rating-label">Usability</div><div class="rating-bar"><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Solide</div></div>
+      <div class="rating-item"><div class="rating-label">Aufgeräumt</div><div class="rating-bar"><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Mittel</div></div>
+      <div class="rating-item"><div class="rating-label">Apple-Look</div><div class="rating-bar"><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Etwas ähnlich</div></div>
+      <div class="rating-item"><div class="rating-label">Spotify-Look</div><div class="rating-bar"><div class="rating-dot filled high"></div><div class="rating-dot filled high"></div><div class="rating-dot filled high"></div><div class="rating-dot filled high"></div><div class="rating-dot"></div></div><div class="rating-text">Sehr ähnlich</div></div>
+    </div>
+    <div class="safety-section safe"><div class="safety-icon">🔒</div><div class="safety-text"><strong>Sicher.</strong> Open Source, keine Datenweitergabe, keine Datensammlung. Kommuniziert nur mit deinem Jellyfin-Server.</div></div>
+    <div class="store-links" data-stores='{"ios":"https://apps.apple.com/app/finamp/id1526888331","android":"https://play.google.com/store/apps/details?id=com.unicornsonlsd.finamp"}'></div>
+  </div>
+
+  <!-- Fintunes -->
+  <div class="app-card" data-platform="both" data-safety="caution" data-features="mid" data-usability="high" data-clean="high" data-apple="low" data-spotify="low">
+    <div class="app-header">
+      <div class="app-icon">📻</div>
+      <div class="app-info">
+        <div class="app-name">Fintunes</div>
+        <div class="app-tagline">Einfacher Streaming-Player mit Fokus auf Chromecast und sauberer Oberfläche.</div>
+        <div class="app-platforms"><span class="platform-badge both">iOS + Android</span></div>
+      </div>
+    </div>
+    <div class="ratings-grid">
+      <div class="rating-item"><div class="rating-label">Funktionen</div><div class="rating-bar"><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Solide</div></div>
+      <div class="rating-item"><div class="rating-label">Usability</div><div class="rating-bar"><div class="rating-dot filled high"></div><div class="rating-dot filled high"></div><div class="rating-dot filled high"></div><div class="rating-dot filled high"></div><div class="rating-dot"></div></div><div class="rating-text">Sehr einfach</div></div>
+      <div class="rating-item"><div class="rating-label">Aufgeräumt</div><div class="rating-bar"><div class="rating-dot filled high"></div><div class="rating-dot filled high"></div><div class="rating-dot filled high"></div><div class="rating-dot filled high"></div><div class="rating-dot"></div></div><div class="rating-text">Sehr aufgeräumt</div></div>
+      <div class="rating-item"><div class="rating-label">Apple-Look</div><div class="rating-bar"><div class="rating-dot filled low"></div><div class="rating-dot filled low"></div><div class="rating-dot"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Kaum ähnlich</div></div>
+      <div class="rating-item"><div class="rating-label">Spotify-Look</div><div class="rating-bar"><div class="rating-dot filled low"></div><div class="rating-dot filled low"></div><div class="rating-dot"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Kaum ähnlich</div></div>
+    </div>
+    <div class="safety-section caution"><div class="safety-icon">⚠️</div><div class="safety-text"><strong>Vorsicht.</strong> Open Source, aber optionale Crash-Logging/Analytics (opt-in). Keine Weitergabe an Dritte.</div></div>
+    <div class="store-links" data-stores='{"ios":"https://apps.apple.com/app/fintunes/id1551758469","android":"https://play.google.com/store/apps/details?id=com.fintunes.app"}'></div>
+  </div>
+
+  <!-- Jelly Music -->
+  <div class="app-card" data-platform="android" data-safety="safe" data-features="mid" data-usability="high" data-clean="high" data-apple="low" data-spotify="high">
+    <div class="app-header">
+      <div class="app-icon">🎧</div>
+      <div class="app-info">
+        <div class="app-name">Jelly Music</div>
+        <div class="app-tagline">„Spotify für deine eigene Bibliothek“ – sauber, schnell, privat.</div>
+        <div class="app-platforms"><span class="platform-badge android">Android</span></div>
+      </div>
+    </div>
+    <div class="ratings-grid">
+      <div class="rating-item"><div class="rating-label">Funktionen</div><div class="rating-bar"><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Solide</div></div>
+      <div class="rating-item"><div class="rating-label">Usability</div><div class="rating-bar"><div class="rating-dot filled high"></div><div class="rating-dot filled high"></div><div class="rating-dot filled high"></div><div class="rating-dot filled high"></div><div class="rating-dot"></div></div><div class="rating-text">Sehr einfach</div></div>
+      <div class="rating-item"><div class="rating-label">Aufgeräumt</div><div class="rating-bar"><div class="rating-dot filled high"></div><div class="rating-dot filled high"></div><div class="rating-dot filled high"></div><div class="rating-dot filled high"></div><div class="rating-dot"></div></div><div class="rating-text">Sehr aufgeräumt</div></div>
+      <div class="rating-item"><div class="rating-label">Apple-Look</div><div class="rating-bar"><div class="rating-dot filled low"></div><div class="rating-dot filled low"></div><div class="rating-dot"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Kaum ähnlich</div></div>
+      <div class="rating-item"><div class="rating-label">Spotify-Look</div><div class="rating-bar"><div class="rating-dot filled high"></div><div class="rating-dot filled high"></div><div class="rating-dot filled high"></div><div class="rating-dot filled high"></div><div class="rating-dot"></div></div><div class="rating-text">Sehr ähnlich</div></div>
+    </div>
+    <div class="safety-section safe"><div class="safety-icon">🔒</div><div class="safety-text"><strong>Sicher.</strong> Open Source, keine Datenweitergabe, keine Datensammlung. Alles bleibt auf deinem Server.</div></div>
+    <div class="store-links" data-stores='{"android":"https://play.google.com/store/apps/details?id=com.jellymusic.app"}'></div>
+  </div>
+
+  <!-- Jellify -->
+  <div class="app-card" data-platform="both" data-safety="caution" data-features="mid" data-usability="low" data-clean="mid" data-apple="low" data-spotify="mid">
+    <div class="app-header">
+      <div class="app-icon">🪼</div>
+      <div class="app-info">
+        <div class="app-name">Jellify</div>
+        <div class="app-tagline">Moderner React-Native-Client, der wie die großen Streaming-Dienste aussehen will.</div>
+        <div class="app-platforms"><span class="platform-badge both">iOS + Android</span></div>
+      </div>
+    </div>
+    <div class="ratings-grid">
+      <div class="rating-item"><div class="rating-label">Funktionen</div><div class="rating-bar"><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Solide</div></div>
+      <div class="rating-item"><div class="rating-label">Usability</div><div class="rating-bar"><div class="rating-dot filled low"></div><div class="rating-dot filled low"></div><div class="rating-dot"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Komplex</div></div>
+      <div class="rating-item"><div class="rating-label">Aufgeräumt</div><div class="rating-bar"><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Mittel</div></div>
+      <div class="rating-item"><div class="rating-label">Apple-Look</div><div class="rating-bar"><div class="rating-dot filled low"></div><div class="rating-dot filled low"></div><div class="rating-dot"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Kaum ähnlich</div></div>
+      <div class="rating-item"><div class="rating-label">Spotify-Look</div><div class="rating-bar"><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Etwas ähnlich</div></div>
+    </div>
+    <div class="safety-section caution"><div class="safety-icon">⚠️</div><div class="safety-text"><strong>Vorsicht.</strong> Open Source, aber anonymisierte Nutzungsdaten und Diagnose werden erhoben (opt-in Monitoring).</div></div>
+    <div class="store-links" data-stores='{"ios":"https://apps.apple.com/app/jellify/id6479168032","android":"https://play.google.com/store/apps/details?id=com.cosmonautical.jellify"}'></div>
+  </div>
+
+  <!-- Gelli -->
+  <div class="app-card" data-platform="android" data-safety="safe" data-features="low" data-usability="high" data-clean="high" data-apple="low" data-spotify="low">
+    <div class="app-header">
+      <div class="app-icon">🍇</div>
+      <div class="app-info">
+        <div class="app-name">Gelli</div>
+        <div class="app-tagline">Minimalistischer, extrem schneller Android-Player. Ideal für alte Geräte.</div>
+        <div class="app-platforms"><span class="platform-badge android">Android</span></div>
+      </div>
+    </div>
+    <div class="ratings-grid">
+      <div class="rating-item"><div class="rating-label">Funktionen</div><div class="rating-bar"><div class="rating-dot filled low"></div><div class="rating-dot filled low"></div><div class="rating-dot"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Minimalistisch</div></div>
+      <div class="rating-item"><div class="rating-label">Usability</div><div class="rating-bar"><div class="rating-dot filled high"></div><div class="rating-dot filled high"></div><div class="rating-dot filled high"></div><div class="rating-dot filled high"></div><div class="rating-dot"></div></div><div class="rating-text">Sehr einfach</div></div>
+      <div class="rating-item"><div class="rating-label">Aufgeräumt</div><div class="rating-bar"><div class="rating-dot filled high"></div><div class="rating-dot filled high"></div><div class="rating-dot filled high"></div><div class="rating-dot filled high"></div><div class="rating-dot"></div></div><div class="rating-text">Sehr aufgeräumt</div></div>
+      <div class="rating-item"><div class="rating-label">Apple-Look</div><div class="rating-bar"><div class="rating-dot filled low"></div><div class="rating-dot filled low"></div><div class="rating-dot"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Kaum ähnlich</div></div>
+      <div class="rating-item"><div class="rating-label">Spotify-Look</div><div class="rating-bar"><div class="rating-dot filled low"></div><div class="rating-dot filled low"></div><div class="rating-dot"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Kaum ähnlich</div></div>
+    </div>
+    <div class="safety-section safe"><div class="safety-icon">🔒</div><div class="safety-text"><strong>Sicher.</strong> Open Source, keine Registrierung, kein Tracking, werbefrei.</div></div>
+    <div class="store-links" data-stores='{"android":"https://f-droid.org/packages/xyz.jellyfin.gelli/"}'></div>
+  </div>
+
+  <!-- OceanWaves -->
+  <div class="app-card" data-platform="android" data-safety="caution" data-features="mid" data-usability="mid" data-clean="mid" data-apple="low" data-spotify="low">
+    <div class="app-header">
+      <div class="app-icon">🌊</div>
+      <div class="app-info">
+        <div class="app-name">OceanWaves</div>
+        <div class="app-tagline">Kostenloser Android-Client mit Fokus auf Metadaten und Cross-Platform-Sync.</div>
+        <div class="app-platforms"><span class="platform-badge android">Android</span></div>
+      </div>
+    </div>
+    <div class="ratings-grid">
+      <div class="rating-item"><div class="rating-label">Funktionen</div><div class="rating-bar"><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Solide</div></div>
+      <div class="rating-item"><div class="rating-label">Usability</div><div class="rating-bar"><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Mittel</div></div>
+      <div class="rating-item"><div class="rating-label">Aufgeräumt</div><div class="rating-bar"><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Mittel</div></div>
+      <div class="rating-item"><div class="rating-label">Apple-Look</div><div class="rating-bar"><div class="rating-dot filled low"></div><div class="rating-dot filled low"></div><div class="rating-dot"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Kaum ähnlich</div></div>
+      <div class="rating-item"><div class="rating-label">Spotify-Look</div><div class="rating-bar"><div class="rating-dot filled low"></div><div class="rating-dot filled low"></div><div class="rating-dot"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Kaum ähnlich</div></div>
+    </div>
+    <div class="safety-section caution"><div class="safety-icon">⚠️</div><div class="safety-text"><strong>Vorsicht.</strong> Kein Open Source, keine Datenschutzerklärung auf GitHub. Beta-Status. Keine Datensammlung laut Play Store, aber Intransparenz.</div></div>
+    <div class="store-links" data-stores='{"android":"https://play.google.com/store/apps/details?id=com.oceanwaves.app"}'></div>
+  </div>
+
+  <!-- Finer -->
+  <div class="app-card" data-platform="ios" data-safety="safe" data-features="mid" data-usability="high" data-clean="high" data-apple="high" data-spotify="low">
+    <div class="app-header">
+      <div class="app-icon">✨</div>
+      <div class="app-info">
+        <div class="app-name">Finer</div>
+        <div class="app-tagline">Native iOS-App mit sehr sauberem, macOS-Music-ähnlichem Layout. Fokus auf Privatsphäre.</div>
+        <div class="app-platforms"><span class="platform-badge ios">iOS</span></div>
+      </div>
+    </div>
+    <div class="ratings-grid">
+      <div class="rating-item"><div class="rating-label">Funktionen</div><div class="rating-bar"><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Solide</div></div>
+      <div class="rating-item"><div class="rating-label">Usability</div><div class="rating-bar"><div class="rating-dot filled high"></div><div class="rating-dot filled high"></div><div class="rating-dot filled high"></div><div class="rating-dot filled high"></div><div class="rating-dot"></div></div><div class="rating-text">Sehr einfach</div></div>
+      <div class="rating-item"><div class="rating-label">Aufgeräumt</div><div class="rating-bar"><div class="rating-dot filled high"></div><div class="rating-dot filled high"></div><div class="rating-dot filled high"></div><div class="rating-dot filled high"></div><div class="rating-dot"></div></div><div class="rating-text">Sehr aufgeräumt</div></div>
+      <div class="rating-item"><div class="rating-label">Apple-Look</div><div class="rating-bar"><div class="rating-dot filled high"></div><div class="rating-dot filled high"></div><div class="rating-dot filled high"></div><div class="rating-dot filled high"></div><div class="rating-dot"></div></div><div class="rating-text">Sehr ähnlich</div></div>
+      <div class="rating-item"><div class="rating-label">Spotify-Look</div><div class="rating-bar"><div class="rating-dot filled low"></div><div class="rating-dot filled low"></div><div class="rating-dot"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Kaum ähnlich</div></div>
+    </div>
+    <div class="safety-section safe"><div class="safety-icon">🔒</div><div class="safety-text"><strong>Sicher.</strong> Keine Datensammlung laut App-Store-Angabe („Data Not Collected“). Native iOS-App.</div></div>
+    <div class="store-links" data-stores='{"ios":"https://apps.apple.com/app/finer-jellyfin-music-player/id6476406319"}'></div>
+  </div>
+
+  <!-- Moonjelly -->
+  <div class="app-card" data-platform="ios" data-safety="safe" data-features="mid" data-usability="high" data-clean="mid" data-apple="mid" data-spotify="low">
+    <div class="app-header">
+      <div class="app-icon">🌙</div>
+      <div class="app-info">
+        <div class="app-name">Moonjelly</div>
+        <div class="app-tagline">Schlanker iOS-Player mit visuellen Spielereien (Vinyl-Animation, Visualizer) und Fokus auf Privatsphäre.</div>
+        <div class="app-platforms"><span class="platform-badge ios">iOS</span></div>
+      </div>
+    </div>
+    <div class="ratings-grid">
+      <div class="rating-item"><div class="rating-label">Funktionen</div><div class="rating-bar"><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Solide</div></div>
+      <div class="rating-item"><div class="rating-label">Usability</div><div class="rating-bar"><div class="rating-dot filled high"></div><div class="rating-dot filled high"></div><div class="rating-dot filled high"></div><div class="rating-dot filled high"></div><div class="rating-dot"></div></div><div class="rating-text">Sehr einfach</div></div>
+      <div class="rating-item"><div class="rating-label">Aufgeräumt</div><div class="rating-bar"><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Mittel</div></div>
+      <div class="rating-item"><div class="rating-label">Apple-Look</div><div class="rating-bar"><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Etwas ähnlich</div></div>
+      <div class="rating-item"><div class="rating-label">Spotify-Look</div><div class="rating-bar"><div class="rating-dot filled low"></div><div class="rating-dot filled low"></div><div class="rating-dot"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Kaum ähnlich</div></div>
+    </div>
+    <div class="safety-section safe"><div class="safety-icon">🔒</div><div class="safety-text"><strong>Sicher.</strong> Keine Analytics, kein Tracking, keine Werbung. Passwort geht nur an deinen Server.</div></div>
+    <div class="store-links" data-stores='{"ios":"https://apps.apple.com/app/moonjelly-jellyfin-player/id6474969818"}'></div>
+  </div>
+
+  <!-- JellyBox Player -->
+  <div class="app-card" data-platform="both" data-safety="caution" data-features="mid" data-usability="mid" data-clean="mid" data-apple="low" data-spotify="mid">
+    <div class="app-header">
+      <div class="app-icon">📦</div>
+      <div class="app-info">
+        <div class="app-name">JellyBox Player</div>
+        <div class="app-tagline">Plattformübergreifender Client (Jellyfin, Emby, Navidrome) mit Fokus auf Kernfunktionen.</div>
+        <div class="app-platforms"><span class="platform-badge both">iOS + Android</span></div>
+      </div>
+    </div>
+    <div class="ratings-grid">
+      <div class="rating-item"><div class="rating-label">Funktionen</div><div class="rating-bar"><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Solide</div></div>
+      <div class="rating-item"><div class="rating-label">Usability</div><div class="rating-bar"><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Mittel</div></div>
+      <div class="rating-item"><div class="rating-label">Aufgeräumt</div><div class="rating-bar"><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Mittel</div></div>
+      <div class="rating-item"><div class="rating-label">Apple-Look</div><div class="rating-bar"><div class="rating-dot filled low"></div><div class="rating-dot filled low"></div><div class="rating-dot"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Kaum ähnlich</div></div>
+      <div class="rating-item"><div class="rating-label">Spotify-Look</div><div class="rating-bar"><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Etwas ähnlich</div></div>
+    </div>
+    <div class="safety-section caution"><div class="safety-icon">⚠️</div><div class="safety-text"><strong>Vorsicht.</strong> Keine Datensammlung laut App Store, aber ein anonymer „App opened“-Event und Crash-Reports werden gesendet (abschaltbar).</div></div>
+    <div class="store-links" data-stores='{"ios":"https://apps.apple.com/app/jellybox-player/id6443532876","android":"https://play.google.com/store/apps/details?id=com.prodigytech.jellybox"}'></div>
+  </div>
+
+  <!-- Discrete -->
+  <div class="app-card" data-platform="ios" data-safety="caution" data-features="mid" data-usability="mid" data-clean="mid" data-apple="high" data-spotify="low">
+    <div class="app-header">
+      <div class="app-icon">💎</div>
+      <div class="app-info">
+        <div class="app-name">Discrete</div>
+        <div class="app-tagline">„Carbon Copy von Apple Music“ – native iOS-App mit sehr sauberer Oberfläche.</div>
+        <div class="app-platforms"><span class="platform-badge ios">iOS</span></div>
+      </div>
+    </div>
+    <div class="ratings-grid">
+      <div class="rating-item"><div class="rating-label">Funktionen</div><div class="rating-bar"><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Solide</div></div>
+      <div class="rating-item"><div class="rating-label">Usability</div><div class="rating-bar"><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Mittel</div></div>
+      <div class="rating-item"><div class="rating-label">Aufgeräumt</div><div class="rating-bar"><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Mittel</div></div>
+      <div class="rating-item"><div class="rating-label">Apple-Look</div><div class="rating-bar"><div class="rating-dot filled high"></div><div class="rating-dot filled high"></div><div class="rating-dot filled high"></div><div class="rating-dot filled high"></div><div class="rating-dot"></div></div><div class="rating-text">Sehr ähnlich</div></div>
+      <div class="rating-item"><div class="rating-label">Spotify-Look</div><div class="rating-bar"><div class="rating-dot filled low"></div><div class="rating-dot filled low"></div><div class="rating-dot"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Kaum ähnlich</div></div>
+    </div>
+    <div class="safety-section caution"><div class="safety-icon">⚠️</div><div class="safety-text"><strong>Vorsicht.</strong> Kein Tracking, aber Diagnose-Daten werden (nicht mit deiner Identität verknüpft) erhoben.</div></div>
+    <div class="store-links" data-stores='{"ios":"https://apps.apple.com/app/discrete/id6479168032"}'></div>
+  </div>
+
+  <!-- Streamyfin -->
+  <div class="app-card" data-platform="both" data-safety="caution" data-features="mid" data-usability="mid" data-clean="mid" data-apple="low" data-spotify="low">
+    <div class="app-header">
+      <div class="app-icon">🌊</div>
+      <div class="app-info">
+        <div class="app-name">Streamyfin</div>
+        <div class="app-tagline">Modern und vielseitig – aber primär für Video, Musik nur als Nebenschauplatz.</div>
+        <div class="app-platforms"><span class="platform-badge both">iOS + Android</span></div>
+      </div>
+    </div>
+    <div class="ratings-grid">
+      <div class="rating-item"><div class="rating-label">Funktionen</div><div class="rating-bar"><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Solide (Musik)</div></div>
+      <div class="rating-item"><div class="rating-label">Usability</div><div class="rating-bar"><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Mittel</div></div>
+      <div class="rating-item"><div class="rating-label">Aufgeräumt</div><div class="rating-bar"><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Mittel</div></div>
+      <div class="rating-item"><div class="rating-label">Apple-Look</div><div class="rating-bar"><div class="rating-dot filled low"></div><div class="rating-dot filled low"></div><div class="rating-dot"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Kaum ähnlich</div></div>
+      <div class="rating-item"><div class="rating-label">Spotify-Look</div><div class="rating-bar"><div class="rating-dot filled low"></div><div class="rating-dot filled low"></div><div class="rating-dot"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Kaum ähnlich</div></div>
+    </div>
+    <div class="safety-section caution"><div class="safety-icon">⚠️</div><div class="safety-text"><strong>Vorsicht.</strong> Keine Datensammlung laut Store, aber Weitergabe von Geräte-IDs an Dritte möglich.</div></div>
+    <div class="store-links" data-stores='{"ios":"https://apps.apple.com/app/streamyfin/id6593660679","android":"https://play.google.com/store/apps/details?id=com.fredrikburmester.streamyfin"}'></div>
+  </div>
+
+  <!-- Yuzic -->
+  <div class="app-card" data-platform="both" data-safety="safe" data-features="mid" data-usability="mid" data-clean="high" data-apple="low" data-spotify="low">
+    <div class="app-header">
+      <div class="app-icon">🎵</div>
+      <div class="app-info">
+        <div class="app-name">Yuzic</div>
+        <div class="app-tagline">Open-Source-Player für Jellyfin & Navidrome. „Private by design“, keine Konten, kein Tracking.</div>
+        <div class="app-platforms"><span class="platform-badge both">iOS + Android</span></div>
+      </div>
+    </div>
+    <div class="ratings-grid">
+      <div class="rating-item"><div class="rating-label">Funktionen</div><div class="rating-bar"><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Solide</div></div>
+      <div class="rating-item"><div class="rating-label">Usability</div><div class="rating-bar"><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Mittel</div></div>
+      <div class="rating-item"><div class="rating-label">Aufgeräumt</div><div class="rating-bar"><div class="rating-dot filled high"></div><div class="rating-dot filled high"></div><div class="rating-dot filled high"></div><div class="rating-dot filled high"></div><div class="rating-dot"></div></div><div class="rating-text">Sehr aufgeräumt</div></div>
+      <div class="rating-item"><div class="rating-label">Apple-Look</div><div class="rating-bar"><div class="rating-dot filled low"></div><div class="rating-dot filled low"></div><div class="rating-dot"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Kaum ähnlich</div></div>
+      <div class="rating-item"><div class="rating-label">Spotify-Look</div><div class="rating-bar"><div class="rating-dot filled low"></div><div class="rating-dot filled low"></div><div class="rating-dot"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Kaum ähnlich</div></div>
+    </div>
+    <div class="safety-section safe"><div class="safety-icon">🔒</div><div class="safety-text"><strong>Sicher.</strong> Open Source, keine Datensammlung, kein Tracking, keine Werbung. „Private by design“.</div></div>
+    <div class="store-links" data-stores='{"ios":"https://apps.apple.com/app/yuzic/id6479168032","android":"https://play.google.com/store/apps/details?id=com.yuzic.app"}'></div>
+  </div>
+
+  <!-- Manet -->
+  <div class="app-card" data-platform="ios" data-safety="caution" data-features="low" data-usability="high" data-clean="high" data-apple="low" data-spotify="low">
+    <div class="app-header">
+      <div class="app-icon">🎨</div>
+      <div class="app-info">
+        <div class="app-name">Manet</div>
+        <div class="app-tagline">Minimalistischer iOS-Player. Nur das Wesentliche: Abspielen, Warteschlange, Download.</div>
+        <div class="app-platforms"><span class="platform-badge ios">iOS</span></div>
+      </div>
+    </div>
+    <div class="ratings-grid">
+      <div class="rating-item"><div class="rating-label">Funktionen</div><div class="rating-bar"><div class="rating-dot filled low"></div><div class="rating-dot filled low"></div><div class="rating-dot"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Minimalistisch</div></div>
+      <div class="rating-item"><div class="rating-label">Usability</div><div class="rating-bar"><div class="rating-dot filled high"></div><div class="rating-dot filled high"></div><div class="rating-dot filled high"></div><div class="rating-dot filled high"></div><div class="rating-dot"></div></div><div class="rating-text">Sehr einfach</div></div>
+      <div class="rating-item"><div class="rating-label">Aufgeräumt</div><div class="rating-bar"><div class="rating-dot filled high"></div><div class="rating-dot filled high"></div><div class="rating-dot filled high"></div><div class="rating-dot filled high"></div><div class="rating-dot"></div></div><div class="rating-text">Sehr aufgeräumt</div></div>
+      <div class="rating-item"><div class="rating-label">Apple-Look</div><div class="rating-bar"><div class="rating-dot filled low"></div><div class="rating-dot filled low"></div><div class="rating-dot"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Kaum ähnlich</div></div>
+      <div class="rating-item"><div class="rating-label">Spotify-Look</div><div class="rating-bar"><div class="rating-dot filled low"></div><div class="rating-dot filled low"></div><div class="rating-dot"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Kaum ähnlich</div></div>
+    </div>
+    <div class="safety-section caution"><div class="safety-icon">⚠️</div><div class="safety-text"><strong>Vorsicht.</strong> Kein Tracking, aber Diagnose-Daten werden (nicht mit deiner Identität verknüpft) erhoben.</div></div>
+    <div class="store-links" data-stores='{"ios":"https://apps.apple.com/app/manet-music/id6479168032"}'></div>
+  </div>
+
+  <!-- Linthra -->
+  <div class="app-card" data-platform="android" data-safety="safe" data-features="low" data-usability="mid" data-clean="high" data-apple="low" data-spotify="low">
+    <div class="app-header">
+      <div class="app-icon">🎸</div>
+      <div class="app-info">
+        <div class="app-name">Linthra</div>
+        <div class="app-tagline">Lokaler-first Open-Source-Player für Android & Linux. Kein Schnickschnack, volle Kontrolle.</div>
+        <div class="app-platforms"><span class="platform-badge android">Android</span></div>
+      </div>
+    </div>
+    <div class="ratings-grid">
+      <div class="rating-item"><div class="rating-label">Funktionen</div><div class="rating-bar"><div class="rating-dot filled low"></div><div class="rating-dot filled low"></div><div class="rating-dot"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Minimalistisch</div></div>
+      <div class="rating-item"><div class="rating-label">Usability</div><div class="rating-bar"><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Mittel</div></div>
+      <div class="rating-item"><div class="rating-label">Aufgeräumt</div><div class="rating-bar"><div class="rating-dot filled high"></div><div class="rating-dot filled high"></div><div class="rating-dot filled high"></div><div class="rating-dot filled high"></div><div class="rating-dot"></div></div><div class="rating-text">Sehr aufgeräumt</div></div>
+      <div class="rating-item"><div class="rating-label">Apple-Look</div><div class="rating-bar"><div class="rating-dot filled low"></div><div class="rating-dot filled low"></div><div class="rating-dot"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Kaum ähnlich</div></div>
+      <div class="rating-item"><div class="rating-label">Spotify-Look</div><div class="rating-bar"><div class="rating-dot filled low"></div><div class="rating-dot filled low"></div><div class="rating-dot"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Kaum ähnlich</div></div>
+    </div>
+    <div class="safety-section safe"><div class="safety-icon">🔒</div><div class="safety-text"><strong>Sicher.</strong> Open Source, kein Tracking, keine Analytics, kein Telemetrie-SDK. Passwort wird nur einmalig verwendet.</div></div>
+    <div class="store-links" data-stores='{"android":"https://f-droid.org/packages/com.thezupzup.linthra/"}'></div>
+  </div>
+
+  <!-- JellyWave -->
+  <div class="app-card" data-platform="android" data-safety="safe" data-features="mid" data-usability="high" data-clean="mid" data-apple="low" data-spotify="mid">
+    <div class="app-header">
+      <div class="app-icon">🌊</div>
+      <div class="app-info">
+        <div class="app-name">JellyWave</div>
+        <div class="app-tagline">Moderner Android-Player mit „Privacy First“-Versprechen.</div>
+        <div class="app-platforms"><span class="platform-badge android">Android</span></div>
+      </div>
+    </div>
+    <div class="ratings-grid">
+      <div class="rating-item"><div class="rating-label">Funktionen</div><div class="rating-bar"><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Solide</div></div>
+      <div class="rating-item"><div class="rating-label">Usability</div><div class="rating-bar"><div class="rating-dot filled high"></div><div class="rating-dot filled high"></div><div class="rating-dot filled high"></div><div class="rating-dot filled high"></div><div class="rating-dot"></div></div><div class="rating-text">Sehr einfach</div></div>
+      <div class="rating-item"><div class="rating-label">Aufgeräumt</div><div class="rating-bar"><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Mittel</div></div>
+      <div class="rating-item"><div class="rating-label">Apple-Look</div><div class="rating-bar"><div class="rating-dot filled low"></div><div class="rating-dot filled low"></div><div class="rating-dot"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Kaum ähnlich</div></div>
+      <div class="rating-item"><div class="rating-label">Spotify-Look</div><div class="rating-bar"><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Etwas ähnlich</div></div>
+    </div>
+    <div class="safety-section safe"><div class="safety-icon">🔒</div><div class="safety-text"><strong>Sicher.</strong> „Privacy First“: sammelt, speichert oder teilt keine personenbezogenen Daten. Alles bleibt auf deinem Gerät.</div></div>
+    <div class="store-links" data-stores='{"android":"https://play.google.com/store/apps/details?id=com.jellywave.app"}'></div>
+  </div>
+
+  <!-- Feishin -->
+  <div class="app-card" data-platform="android" data-safety="caution" data-features="mid" data-usability="mid" data-clean="mid" data-apple="low" data-spotify="high">
+    <div class="app-header">
+      <div class="app-icon">🪶</div>
+      <div class="app-info">
+        <div class="app-name">Feishin</div>
+        <div class="app-tagline">Desktop-first Client (Jellyfin + Subsonic), der Spotify nachempfunden ist. Mobile App noch in Entwicklung.</div>
+        <div class="app-platforms"><span class="platform-badge android">Android</span></div>
+      </div>
+    </div>
+    <div class="ratings-grid">
+      <div class="rating-item"><div class="rating-label">Funktionen</div><div class="rating-bar"><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Solide</div></div>
+      <div class="rating-item"><div class="rating-label">Usability</div><div class="rating-bar"><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Mittel</div></div>
+      <div class="rating-item"><div class="rating-label">Aufgeräumt</div><div class="rating-bar"><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Mittel</div></div>
+      <div class="rating-item"><div class="rating-label">Apple-Look</div><div class="rating-bar"><div class="rating-dot filled low"></div><div class="rating-dot filled low"></div><div class="rating-dot"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Kaum ähnlich</div></div>
+      <div class="rating-item"><div class="rating-label">Spotify-Look</div><div class="rating-bar"><div class="rating-dot filled high"></div><div class="rating-dot filled high"></div><div class="rating-dot filled high"></div><div class="rating-dot filled high"></div><div class="rating-dot"></div></div><div class="rating-text">Sehr ähnlich</div></div>
+    </div>
+    <div class="safety-section caution"><div class="safety-icon">⚠️</div><div class="safety-text"><strong>Vorsicht.</strong> Open Source, aber standardmäßig werden Analytics über eine lokal gehostete Umami-Instanz erfasst (opt-out möglich).</div></div>
+    <div class="store-links" data-stores='{"android":"https://play.google.com/store/apps/details?id=org.jeffvli.feishin"}'></div>
+  </div>
+
+  <!-- Fladder -->
+  <div class="app-card" data-platform="android" data-safety="caution" data-features="mid" data-usability="mid" data-clean="mid" data-apple="low" data-spotify="low">
+    <div class="app-header">
+      <div class="app-icon">🦋</div>
+      <div class="app-info">
+        <div class="app-name">Fladder</div>
+        <div class="app-tagline">Schlanker, plattformübergreifender Jellyfin-Frontend (Flutter) mit Fokus auf Einfachheit.</div>
+        <div class="app-platforms"><span class="platform-badge android">Android</span></div>
+      </div>
+    </div>
+    <div class="ratings-grid">
+      <div class="rating-item"><div class="rating-label">Funktionen</div><div class="rating-bar"><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Solide</div></div>
+      <div class="rating-item"><div class="rating-label">Usability</div><div class="rating-bar"><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Mittel</div></div>
+      <div class="rating-item"><div class="rating-label">Aufgeräumt</div><div class="rating-bar"><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot filled mid"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Mittel</div></div>
+      <div class="rating-item"><div class="rating-label">Apple-Look</div><div class="rating-bar"><div class="rating-dot filled low"></div><div class="rating-dot filled low"></div><div class="rating-dot"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Kaum ähnlich</div></div>
+      <div class="rating-item"><div class="rating-label">Spotify-Look</div><div class="rating-bar"><div class="rating-dot filled low"></div><div class="rating-dot filled low"></div><div class="rating-dot"></div><div class="rating-dot"></div><div class="rating-dot"></div></div><div class="rating-text">Kaum ähnlich</div></div>
+    </div>
+    <div class="safety-section caution"><div class="safety-icon">⚠️</div><div class="safety-text"><strong>Vorsicht.</strong> Keine detaillierte Datenschutzerklärung, aber als Jellyfin-Frontend konzipiert. Keine bekannte Datenweitergabe.</div></div>
+    <div class="store-links" data-stores='{"android":"https://play.google.com/store/apps/details?id=com.fladder.app"}'></div>
+  </div>
+
+</div>
+
+<div class="empty-state hidden" id="empty-state">
+  <div class="icon">🔍</div>
+  <p>Keine Apps passen zu deinen Filtern.<br>Versuche es mit weniger Einschränkungen.</p>
+</div>
+
+<div class="footer">
+  Alle Angaben ohne Gewähr. Ratings sind relative Einschätzungen, keine absoluten Messwerte. Sicherheitsbewertungen basieren auf öffentlich zugänglichen Datenschutzerklärungen und Store-Angaben (Stand: 2026).<br>
+  „Sicher“ = Open Source, kein Tracking, keine Datenweitergabe. „Vorsicht“ = minimale Datenerhebung oder Intransparenz.
+</div>
+
+<script>
+const state = { device: 'all', platform: 'all', safety: 'all', features: 'all', usability: 'all', clean: 'all', apple: 'all', spotify: 'all' };
+
+// Load state from URL
+const urlParams = new URLSearchParams(window.location.search);
+Object.keys(state).forEach(key => { if (urlParams.has(key)) state[key] = urlParams.get(key); });
+
+function applyStateToUI() {
+  document.querySelectorAll('.device-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.device === state.device));
+  const chipMap = { platform: 'filter-platform', safety: 'filter-safety', features: 'filter-features', usability: 'filter-usability', clean: 'filter-clean', apple: 'filter-apple', spotify: 'filter-spotify' };
+  Object.entries(chipMap).forEach(([key, id]) => {
+    const container = document.getElementById(id);
+    if (!container) return;
+    container.querySelectorAll('.chip').forEach(chip => chip.classList.toggle('active', chip.dataset.value === state[key]));
+  });
+}
+
+function setDevice(device) { state.device = device; updateURL(); applyStateToUI(); renderStoreLinks(); filterApps(); }
+
+const chipMap = { platform: 'filter-platform', safety: 'filter-safety', features: 'filter-features', usability: 'filter-usability', clean: 'filter-clean', apple: 'filter-apple', spotify: 'filter-spotify' };
+Object.entries(chipMap).forEach(([key, id]) => {
+  const container = document.getElementById(id);
+  if (!container) return;
+  container.querySelectorAll('.chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      state[key] = chip.dataset.value;
+      updateURL();
+      applyStateToUI();
+      filterApps();
+    });
+  });
+});
+
+function updateURL() {
+  const params = new URLSearchParams();
+  Object.entries(state).forEach(([key, value]) => { if (value !== 'all') params.set(key, value); });
+  const newURL = params.toString() ? `?${params.toString()}` : window.location.pathname;
+  history.replaceState(null, '', newURL);
+}
+
+function filterApps() {
+  const cards = document.querySelectorAll('.app-card');
+  let visible = 0;
+  cards.forEach(card => {
+    let show = true;
+    // Device switch
+    if (state.device !== 'all') {
+      const p = card.dataset.platform;
+      if (state.device === 'ios' && p !== 'ios' && p !== 'both') show = false;
+      if (state.device === 'android' && p !== 'android' && p !== 'both') show = false;
+    }
+    // Platform chips
+    if (state.platform !== 'all') {
+      const p = card.dataset.platform;
+      if (state.platform === 'both' && p !== 'both') show = false;
+      if (state.platform === 'ios' && p !== 'ios' && p !== 'both') show = false;
+      if (state.platform === 'android' && p !== 'android' && p !== 'both') show = false;
+    }
+    // Other filters (exact match)
+    if (state.safety !== 'all' && card.dataset.safety !== state.safety) show = false;
+    if (state.features !== 'all' && card.dataset.features !== state.features) show = false;
+    if (state.usability !== 'all' && card.dataset.usability !== state.usability) show = false;
+    if (state.clean !== 'all' && card.dataset.clean !== state.clean) show = false;
+    if (state.apple !== 'all' && card.dataset.apple !== state.apple) show = false;
+    if (state.spotify !== 'all' && card.dataset.spotify !== state.spotify) show = false;
+
+    card.classList.toggle('hidden', !show);
+    if (show) visible++;
+  });
+  document.getElementById('count').textContent = visible;
+  document.getElementById('empty-state').classList.toggle('hidden', visible > 0);
+}
+
+function resetFilters() {
+  Object.keys(state).forEach(key => { state[key] = 'all'; });
+  state.device = 'all';
+  updateURL(); applyStateToUI(); renderStoreLinks(); filterApps();
+}
+
+function renderStoreLinks() {
+  document.querySelectorAll('.store-links').forEach(container => {
+    const stores = JSON.parse(container.dataset.stores || '{}');
+    container.innerHTML = '';
+    const showIOS = state.device === 'ios' || state.device === 'all';
+    const showAndroid = state.device === 'android' || state.device === 'all';
+    if (stores.ios && showIOS) {
+      const a = document.createElement('a'); a.href = stores.ios; a.target = '_blank'; a.rel = 'noopener';
+      a.className = 'store-btn appstore'; a.textContent = '🍏 App Store'; container.appendChild(a);
+    }
+    if (stores.android && showAndroid) {
+      const a = document.createElement('a'); a.href = stores.android; a.target = '_blank'; a.rel = 'noopener';
+      a.className = 'store-btn play'; a.textContent = '▶ Google Play'; container.appendChild(a);
+    }
+    if (stores.fdroid && showAndroid) {
+      const a = document.createElement('a'); a.href = stores.fdroid; a.target = '_blank'; a.rel = 'noopener';
+      a.className = 'store-btn fdroid'; a.textContent = '📦 F-Droid'; container.appendChild(a);
+    }
+  });
+}
+
+// Init
+applyStateToUI(); renderStoreLinks(); filterApps();
+</script>
+
+</body>
+</html>
