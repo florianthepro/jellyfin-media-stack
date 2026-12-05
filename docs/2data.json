@@ -1,0 +1,319 @@
+{
+  "apps": [
+    {
+      "id": "finamp",
+      "name": "Finamp",
+      "tagline": "Der Community-Standard – kostenlos, Open Source, riesiger Funktionsumfang.",
+      "iconFallback": "🎵",
+      "iconUrl": "https://github.com/UnicornsOnLSD.png",
+      "platforms": ["ios", "android"],
+      "ratings": { "features": "high", "usability": "mid", "clean": "mid", "apple": "mid", "spotify": "high" },
+      "safety": "safe",
+      "safetyNote": "Open Source, keine Datenweitergabe, keine Datensammlung. Kommuniziert nur mit deinem Jellyfin-Server.",
+      "stores": {
+        "ios": "https://apps.apple.com/app/finamp/id1526888331",
+        "android": "https://play.google.com/store/apps/details?id=com.unicornsonlsd.finamp",
+        "fdroid": "https://f-droid.org/packages/com.unicornsonlsd.finamp/"
+      }
+    },
+    {
+      "id": "fintunes",
+      "name": "Fintunes",
+      "tagline": "Einfacher Streaming-Player mit Chromecast-Fokus und sauberer Oberfläche.",
+      "iconFallback": "📻",
+      "iconUrl": "https://github.com/leinelissen.png",
+      "platforms": ["ios", "android"],
+      "ratings": { "features": "mid", "usability": "high", "clean": "high", "apple": "low", "spotify": "low" },
+      "safety": "caution",
+      "safetyNote": "Open Source, aber optionale Crash-Logging/Analytics (opt-in).",
+      "stores": {
+        "ios": "https://apps.apple.com/app/fintunes/id1551758469",
+        "android": "https://play.google.com/store/apps/details?id=com.fintunes.app",
+        "fdroid": "https://f-droid.org/packages/com.fintunes.app/"
+      }
+    },
+    {
+      "id": "finer",
+      "name": "Finer",
+      "tagline": "Native iOS-App mit sehr sauberem, macOS-Music-ähnlichem Layout.",
+      "iconFallback": "✨",
+      "platforms": ["ios"],
+      "ratings": { "features": "mid", "usability": "high", "clean": "high", "apple": "high", "spotify": "low" },
+      "safety": "safe",
+      "safetyNote": "Keine Datensammlung laut App-Store-Angabe (\"Data Not Collected\").",
+      "stores": { "ios": "https://apps.apple.com/app/finer-jellyfin-music-player/id6738301953" }
+    },
+    {
+      "id": "musicfin",
+      "name": "Musicfin",
+      "tagline": "Explizit als \"Apple-Music-Feeling\" beworbene native iOS-App.",
+      "iconFallback": "🎼",
+      "platforms": ["ios"],
+      "ratings": { "features": "mid", "usability": "high", "clean": "high", "apple": "high", "spotify": "low" },
+      "safety": "caution",
+      "safetyNote": "Laut App Store werden Standort-, Identifikations- und Nutzungsdaten mit deiner Identität verknüpft erhoben.",
+      "stores": { "ios": "https://apps.apple.com/search?term=musicfin" }
+    },
+    {
+      "id": "moonjelly",
+      "name": "Moonjelly",
+      "tagline": "Schlanker iOS-Player mit Vinyl-Animation und Fokus auf Privatsphäre.",
+      "iconFallback": "🌙",
+      "iconUrl": "https://github.com/kniffen.png",
+      "platforms": ["ios"],
+      "ratings": { "features": "mid", "usability": "high", "clean": "mid", "apple": "mid", "spotify": "low" },
+      "safety": "safe",
+      "safetyNote": "Keine Analytics, kein Tracking, keine Werbung. Passwort geht nur an deinen Server.",
+      "stores": { "ios": "https://apps.apple.com/app/moonjelly-jellyfin-player/id6474969818" }
+    },
+    {
+      "id": "discrete",
+      "name": "Discrete",
+      "tagline": "In Foren als „Carbon Copy von Apple Music“ beschriebene iOS-App.",
+      "iconFallback": "💎",
+      "platforms": ["ios"],
+      "ratings": { "features": "mid", "usability": "mid", "clean": "mid", "apple": "high", "spotify": "low" },
+      "safety": "caution",
+      "safetyNote": "Kein Tracking, aber nicht mit Identität verknüpfte Diagnose-Daten werden erhoben.",
+      "stores": { "ios": "https://apps.apple.com/search?term=discrete+jellyfin" }
+    },
+    {
+      "id": "jellybox",
+      "name": "JellyBox Player",
+      "tagline": "Plattformübergreifender Client (Jellyfin, Emby, Navidrome) mit Fokus auf Kernfunktionen.",
+      "iconFallback": "📦",
+      "iconUrl": "https://github.com/ProdigyTech-Group.png",
+      "platforms": ["ios", "android"],
+      "ratings": { "features": "mid", "usability": "mid", "clean": "mid", "apple": "low", "spotify": "mid" },
+      "safety": "caution",
+      "safetyNote": "Keine Datensammlung laut App Store, aber anonymer „App opened“-Event und Crash-Reports (abschaltbar).",
+      "stores": {
+        "ios": "https://apps.apple.com/app/jellybox-player/id6443532876",
+        "android": "https://play.google.com/store/search?q=jellybox%20player&c=apps"
+      }
+    },
+    {
+      "id": "jellify",
+      "name": "Jellify",
+      "tagline": "Moderner React-Native-Client, der wie die großen Streaming-Dienste aussehen will.",
+      "iconFallback": "🪼",
+      "iconUrl": "https://github.com/Jellify-Music.png",
+      "platforms": ["ios", "android"],
+      "ratings": { "features": "mid", "usability": "low", "clean": "mid", "apple": "low", "spotify": "mid" },
+      "safety": "caution",
+      "safetyNote": "Open Source, aber anonymisierte Nutzungsdaten und Diagnose werden erhoben (opt-in Monitoring).",
+      "stores": {
+        "ios": "https://apps.apple.com/search?term=jellify",
+        "android": "https://play.google.com/store/search?q=jellify&c=apps"
+      }
+    },
+    {
+      "id": "gelli",
+      "name": "Gelli",
+      "tagline": "Minimalistischer, extrem schneller Android-Player. Ideal für alte Geräte.",
+      "iconFallback": "🍇",
+      "iconUrl": "https://github.com/dkanada.png",
+      "platforms": ["android"],
+      "ratings": { "features": "low", "usability": "high", "clean": "high", "apple": "low", "spotify": "low" },
+      "safety": "safe",
+      "safetyNote": "Open Source, keine Registrierung, kein Tracking, werbefrei.",
+      "stores": { "fdroid": "https://f-droid.org/packages/xyz.jellyfin.gelli/" }
+    },
+    {
+      "id": "jamfish",
+      "name": "Jamfish",
+      "tagline": "Schlanker, auf Gelli basierender Musik-Player für Jellyfin.",
+      "iconFallback": "🐟",
+      "platforms": ["android"],
+      "ratings": { "features": "low", "usability": "high", "clean": "high", "apple": "low", "spotify": "low" },
+      "safety": "safe",
+      "safetyNote": "Open Source, basiert auf Gelli, keine bekannte Datensammlung.",
+      "stores": { "fdroid": "https://f-droid.org/packages/org.adrianvictor.geleia/" }
+    },
+    {
+      "id": "coppelia",
+      "name": "Coppelia",
+      "tagline": "Nativer, plattformübergreifender Musik-Player für Jellyfin – Fokus auf Geschwindigkeit und Ästhetik.",
+      "iconFallback": "🎭",
+      "platforms": ["android"],
+      "ratings": { "features": "mid", "usability": "mid", "clean": "high", "apple": "mid", "spotify": "low" },
+      "safety": "safe",
+      "safetyNote": "Open Source (Apache-2.0), keine bekannte Datensammlung.",
+      "stores": { "fdroid": "https://f-droid.org/packages/com.matelsky.coppelia/" }
+    },
+    {
+      "id": "linthra",
+      "name": "Linthra",
+      "tagline": "Lokaler-first Open-Source-Player für Android & Linux. Kein Schnickschnack.",
+      "iconFallback": "🎸",
+      "platforms": ["android"],
+      "ratings": { "features": "low", "usability": "mid", "clean": "high", "apple": "low", "spotify": "low" },
+      "safety": "safe",
+      "safetyNote": "Open Source, kein Tracking, keine Analytics, kein Telemetrie-SDK.",
+      "stores": { "fdroid": "https://f-droid.org/packages/com.thezupzup.linthra/" }
+    },
+    {
+      "id": "feishin",
+      "name": "Feishin",
+      "tagline": "Desktop-first Client (Jellyfin + Subsonic), der Spotify nachempfunden ist.",
+      "iconFallback": "🪶",
+      "iconUrl": "https://github.com/jeffvli.png",
+      "platforms": ["android"],
+      "ratings": { "features": "mid", "usability": "mid", "clean": "mid", "apple": "low", "spotify": "high" },
+      "safety": "caution",
+      "safetyNote": "Open Source, aber standardmäßig Analytics über lokale Umami-Instanz (opt-out möglich).",
+      "stores": { "android": "https://play.google.com/store/search?q=feishin&c=apps" }
+    },
+    {
+      "id": "streamyfin",
+      "name": "Streamyfin",
+      "tagline": "Modern und vielseitig – primär für Video, Musik als Nebenschauplatz.",
+      "iconFallback": "🌊",
+      "iconUrl": "https://github.com/fredrikburmester.png",
+      "platforms": ["ios", "android"],
+      "ratings": { "features": "mid", "usability": "mid", "clean": "mid", "apple": "low", "spotify": "low" },
+      "safety": "caution",
+      "safetyNote": "Keine Datensammlung laut Store, aber Weitergabe von Geräte-IDs an Dritte möglich.",
+      "stores": {
+        "ios": "https://apps.apple.com/search?term=streamyfin",
+        "android": "https://play.google.com/store/search?q=streamyfin&c=apps"
+      }
+    },
+    {
+      "id": "yuzic",
+      "name": "Yuzic",
+      "tagline": "Open-Source-Player für Jellyfin & Navidrome. „Private by design“, keine Konten, kein Tracking.",
+      "iconFallback": "🎵",
+      "iconUrl": "https://github.com/yuzicapp.png",
+      "platforms": ["ios", "android"],
+      "ratings": { "features": "mid", "usability": "mid", "clean": "high", "apple": "low", "spotify": "low" },
+      "safety": "safe",
+      "safetyNote": "Open Source, keine Datensammlung, kein Tracking, keine Werbung. „Private by design“.",
+      "stores": {
+        "ios": "https://apps.apple.com/search?term=yuzic+jellyfin",
+        "android": "https://play.google.com/store/search?q=yuzic%20jellyfin&c=apps"
+      }
+    },
+    {
+      "id": "manet",
+      "name": "Manet",
+      "tagline": "Minimalistischer iOS-Player. Nur das Wesentliche: Abspielen, Warteschlange, Download.",
+      "iconFallback": "🎨",
+      "platforms": ["ios"],
+      "ratings": { "features": "low", "usability": "high", "clean": "high", "apple": "low", "spotify": "low" },
+      "safety": "caution",
+      "safetyNote": "Kein Tracking, aber Diagnose-Daten werden (nicht mit deiner Identität verknüpft) erhoben.",
+      "stores": { "ios": "https://apps.apple.com/app/manet-music/id6479168032" }
+    },
+    {
+      "id": "jellystream",
+      "name": "JellyStream",
+      "tagline": "Elegante native iOS-App mit starkem Fokus auf klassische Musik und Bibliotheksbrowsing.",
+      "iconFallback": "🎻",
+      "platforms": ["ios"],
+      "ratings": { "features": "mid", "usability": "high", "clean": "high", "apple": "mid", "spotify": "low" },
+      "safety": "safe",
+      "safetyNote": "Laut App Store: \"Data Not Collected\" – keine Datensammlung.",
+      "stores": { "ios": "https://apps.apple.com/app/jellystream/id6759179966" }
+    },
+    {
+      "id": "jellywave_mobile",
+      "name": "JellyWave Mobile",
+      "tagline": "Moderner iOS-Player mit „Privacy First“-Versprechen und CarPlay-Support.",
+      "iconFallback": "📱",
+      "platforms": ["ios"],
+      "ratings": { "features": "mid", "usability": "high", "clean": "mid", "apple": "mid", "spotify": "low" },
+      "safety": "safe",
+      "safetyNote": "Sammelt, speichert oder teilt keine personenbezogenen Daten. Alles bleibt auf deinem Gerät.",
+      "stores": { "ios": "https://apps.apple.com/us/app/jellywave-mobile/id6763198840" }
+    },
+    {
+      "id": "oceanwaves",
+      "name": "OceanWaves",
+      "tagline": "Kostenloser Android-Client mit Fokus auf Metadaten und Cross-Platform-Sync.",
+      "iconFallback": "🌊",
+      "platforms": ["android"],
+      "ratings": { "features": "mid", "usability": "mid", "clean": "mid", "apple": "low", "spotify": "low" },
+      "safety": "caution",
+      "safetyNote": "Beta-Status, keine detaillierte Datenschutzerklärung. Laut Play Store keine Datensammlung.",
+      "stores": { "android": "https://play.google.com/store/apps/details?id=com.zfredesign.myapplicationdump" }
+    },
+    {
+      "id": "jellymusic",
+      "name": "Jelly Music",
+      "tagline": "„Spotify für deine eigene Bibliothek“ – sauber, schnell, privat.",
+      "iconFallback": "🎧",
+      "platforms": ["android"],
+      "ratings": { "features": "mid", "usability": "high", "clean": "high", "apple": "low", "spotify": "high" },
+      "safety": "safe",
+      "safetyNote": "Laut Play Store: keine Datenweitergabe, keine Datensammlung. Alles bleibt auf deinem Server.",
+      "stores": { "android": "https://play.google.com/store/apps/details?id=com.qamarq.jellymusic" }
+    },
+    {
+      "id": "reeltone",
+      "name": "Reeltone",
+      "tagline": "Native iOS-App mit Retro-Kassetten-Look, synchronisierten Lyrics und AirPlay.",
+      "iconFallback": "📼",
+      "platforms": ["ios"],
+      "ratings": { "features": "mid", "usability": "high", "clean": "mid", "apple": "low", "spotify": "low" },
+      "safety": "safe",
+      "safetyNote": "Laut App Store: \"Der Entwickler erhebt keine Daten\" – keine Datensammlung.",
+      "stores": { "ios": "https://apps.apple.com/nl/app/reeltone-music-for-jellyfin/id6792892065" }
+    },
+    {
+      "id": "jellibozia",
+      "name": "Jellibozia",
+      "tagline": "Schlanker iOS-Player für deine eigene Jellyfin-Musiksammlung.",
+      "iconFallback": "🎶",
+      "platforms": ["ios"],
+      "ratings": { "features": "low", "usability": "high", "clean": "high", "apple": "low", "spotify": "low" },
+      "safety": "caution",
+      "safetyNote": "Keine detaillierten Datenschutzangaben in der Vorschau verfügbar.",
+      "stores": { "ios": "https://apps.apple.com/app/jellibozia/id6474969818" }
+    },
+    {
+      "id": "jellywave_android",
+      "name": "JellyWave",
+      "tagline": "Moderner Android-Player mit „Privacy First“-Versprechen.",
+      "iconFallback": "🌊",
+      "platforms": ["android"],
+      "ratings": { "features": "mid", "usability": "high", "clean": "mid", "apple": "low", "spotify": "mid" },
+      "safety": "safe",
+      "safetyNote": "„Privacy First“: sammelt, speichert oder teilt keine personenbezogenen Daten.",
+      "stores": { "android": "https://play.google.com/store/apps/details?id=com.jellywave.app" }
+    },
+    {
+      "id": "fladder",
+      "name": "Fladder",
+      "tagline": "Schlanker, plattformübergreifender Jellyfin-Frontend (Flutter) mit Fokus auf Einfachheit.",
+      "iconFallback": "🦋",
+      "platforms": ["android"],
+      "ratings": { "features": "mid", "usability": "mid", "clean": "mid", "apple": "low", "spotify": "low" },
+      "safety": "caution",
+      "safetyNote": "Keine detaillierte Datenschutzerklärung, aber als Jellyfin-Frontend konzipiert. Keine bekannte Datenweitergabe.",
+      "stores": { "android": "https://play.google.com/store/apps/details?id=com.fladder.app" }
+    },
+    {
+      "id": "siansa",
+      "name": "Siansa",
+      "tagline": "Smart Music Client für Android und Android TV – Open Source, mit AudioMuse-Integration.",
+      "iconFallback": "🧠",
+      "platforms": ["android"],
+      "ratings": { "features": "mid", "usability": "mid", "clean": "mid", "apple": "low", "spotify": "low" },
+      "safety": "safe",
+      "safetyNote": "Open Source (GPL-3.0), keine bekannte Datensammlung.",
+      "stores": { "fdroid": "https://siansa.app/fdroid/repo" }
+    },
+    {
+      "id": "aqua_stream",
+      "name": "Aqua Stream",
+      "tagline": "Leichter Android-Client für Jellyfin-Musik.",
+      "iconFallback": "💧",
+      "platforms": ["android"],
+      "ratings": { "features": "low", "usability": "mid", "clean": "mid", "apple": "low", "spotify": "low" },
+      "safety": "caution",
+      "safetyNote": "Keine detaillierten Datenschutzinformationen verfügbar.",
+      "stores": { "android": "https://play.google.com/store/search?q=aqua%20stream%20jellyfin&c=apps" }
+    }
+  ]
+}
