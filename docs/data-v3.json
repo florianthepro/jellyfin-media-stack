@@ -1,0 +1,175 @@
+{
+  "apps": [
+    {
+      "id": "jellyfin-android",
+      "name": "Jellyfin for Android",
+      "tagline": "Offizieller Allrounder für Android – Filme, Serien, Musik, Live TV und DVR.",
+      "iconFallback": "📱",
+      "iconUrl": "https://github.com/jellyfin.png",
+      "platforms": ["android"],
+      "targetSystem": "both",
+      "features": {
+        "music": true, "videos": true, "series": true, "livetv": true,
+        "seerr": false, "downloads": true, "chromecast": true, "airplay": false,
+        "carplay": false, "android_auto": true, "lyrics": false, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "high", "usability": "mid", "clean": "mid", "apple": "low", "spotify": "low" },
+      "safety": "safe",
+      "safetyNote": "Offizieller Jellyfin-Client. Kein Tracking, keine Datenweitergabe, keine Werbung.",
+      "stores": {
+        "android": "https://play.google.com/store/apps/details?id=org.jellyfin.mobile",
+        "fdroid": "https://f-droid.org/packages/org.jellyfin.mobile/"
+      }
+    },
+    {
+      "id": "findroid",
+      "name": "Findroid",
+      "tagline": "Nativer Video-Client in Kotlin – Filme, Serien, Offline-Downloads und MPV-Player.",
+      "iconFallback": "🎬",
+      "iconUrl": "https://github.com/jarnedemeulemeester.png",
+      "platforms": ["android"],
+      "targetSystem": "video",
+      "features": {
+        "music": false, "videos": true, "series": true, "livetv": false,
+        "seerr": false, "downloads": true, "chromecast": false, "airplay": false,
+        "carplay": false, "android_auto": false, "lyrics": false, "karaoke": false,
+        "playlists": false
+      },
+      "ratings": { "features": "mid", "usability": "high", "clean": "high", "apple": "low", "spotify": "low" },
+      "safety": "safe",
+      "safetyNote": "Open Source, keine Registrierung, kein Tracking, werbefrei.",
+      "stores": {
+        "android": "https://play.google.com/store/apps/details?id=dev.jdtech.jellyfin",
+        "fdroid": "https://f-droid.org/packages/dev.jdtech.jellyfin/"
+      }
+    },
+    {
+      "id": "streamyfin",
+      "name": "Streamyfin",
+      "tagline": "Moderner All-in-One-Client mit Musik, Video, Live TV, Seerr und Chromecast.",
+      "iconFallback": "🌊",
+      "iconUrl": "https://github.com/fredrikburmester.png",
+      "platforms": ["android"],
+      "targetSystem": "both",
+      "features": {
+        "music": true, "videos": true, "series": true, "livetv": true,
+        "seerr": true, "downloads": true, "chromecast": true, "airplay": false,
+        "carplay": false, "android_auto": false, "lyrics": false, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "high", "usability": "mid", "clean": "mid", "apple": "mid", "spotify": "mid" },
+      "safety": "caution",
+      "safetyNote": "Keine Datensammlung laut Store, aber Weitergabe von Geräte-IDs an Dritte möglich.",
+      "stores": {
+        "android": "https://play.google.com/store/apps/details?id=com.fredrikburmester.streamyfin"
+      }
+    },
+    {
+      "id": "fladder",
+      "name": "Fladder",
+      "tagline": "Schlanker Flutter-Frontend für Jellyfin – Streamen, Synchronisieren, Metadaten bearbeiten.",
+      "iconFallback": "🦋",
+      "iconUrl": "https://github.com/DonutWare.png",
+      "platforms": ["android"],
+      "targetSystem": "both",
+      "features": {
+        "music": true, "videos": true, "series": true, "livetv": false,
+        "seerr": false, "downloads": true, "chromecast": false, "airplay": false,
+        "carplay": false, "android_auto": false, "lyrics": false, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "mid", "usability": "mid", "clean": "mid", "apple": "low", "spotify": "low" },
+      "safety": "caution",
+      "safetyNote": "Keine detaillierte Datenschutzerklärung, aber als Jellyfin-Frontend konzipiert. Keine bekannte Datenweitergabe.",
+      "stores": {
+        "android": "https://play.google.com/store/apps/details?id=com.fladder.app",
+        "github": "https://github.com/DonutWare/Fladder"
+      }
+    },
+    {
+      "id": "jellyplay",
+      "name": "JellyPlay",
+      "tagline": "Nativer Multi-Plattform-Client – Filme, Serien, Musik mit Lyrics, Comics und Seerr (Beta).",
+      "iconFallback": "🎮",
+      "platforms": ["android"],
+      "targetSystem": "both",
+      "features": {
+        "music": true, "videos": true, "series": true, "livetv": true,
+        "seerr": true, "downloads": true, "chromecast": true, "airplay": false,
+        "carplay": false, "android_auto": false, "lyrics": true, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "high", "usability": "mid", "clean": "mid", "apple": "low", "spotify": "mid" },
+      "safety": "safe",
+      "safetyNote": "Open Source, „no accounts, no tracking“, selbst gehostet.",
+      "stores": {
+        "github": "https://github.com/raulshma/jellyplay"
+      }
+    },
+    {
+      "id": "afinity",
+      "name": "AFinity",
+      "tagline": "Moderner nativer Android-Client – Video, Musik, Live TV, Hörbücher und Jellyseerr.",
+      "iconFallback": "🔥",
+      "iconUrl": "https://github.com/MakD.png",
+      "platforms": ["android"],
+      "targetSystem": "both",
+      "features": {
+        "music": true, "videos": true, "series": true, "livetv": true,
+        "seerr": true, "downloads": true, "chromecast": true, "airplay": false,
+        "carplay": false, "android_auto": false, "lyrics": false, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "high", "usability": "mid", "clean": "high", "apple": "low", "spotify": "low" },
+      "safety": "safe",
+      "safetyNote": "Open Source (Kotlin/Compose), keine bekannte Datensammlung.",
+      "stores": {
+        "github": "https://github.com/MakD/AFinity"
+      }
+    },
+    {
+      "id": "void",
+      "name": "Void",
+      "tagline": "Minimaler Android-Client mit Fokus auf Wiedergabe, Seerr und moderner Oberfläche (Alpha).",
+      "iconFallback": "🌑",
+      "iconUrl": "https://github.com/hritwikjohri.png",
+      "platforms": ["android"],
+      "targetSystem": "both",
+      "features": {
+        "music": true, "videos": true, "series": true, "livetv": false,
+        "seerr": true, "downloads": false, "chromecast": false, "airplay": false,
+        "carplay": false, "android_auto": false, "lyrics": false, "karaoke": false,
+        "playlists": false
+      },
+      "ratings": { "features": "mid", "usability": "mid", "clean": "mid", "apple": "low", "spotify": "low" },
+      "safety": "caution",
+      "safetyNote": "Alpha-Stadium, keine detaillierte Datenschutzerklärung. APK-Installation außerhalb des Play Store.",
+      "stores": {
+        "github": "https://github.com/hritwikjohri/Void-for-jellyfin"
+      }
+    },
+    {
+      "id": "wholphin",
+      "name": "Wholphin",
+      "tagline": "Open-Source-Android-TV-Client mit Plex-inspirierter Oberfläche für Filme, Serien und Live TV.",
+      "iconFallback": "📺",
+      "iconUrl": "https://github.com/damontecres.png",
+      "platforms": ["tv", "android"],
+      "targetSystem": "video",
+      "features": {
+        "music": true, "videos": true, "series": true, "livetv": true,
+        "seerr": false, "downloads": false, "chromecast": false, "airplay": false,
+        "carplay": false, "android_auto": false, "lyrics": false, "karaoke": false,
+        "playlists": false
+      },
+      "ratings": { "features": "mid", "usability": "high", "clean": "high", "apple": "low", "spotify": "low" },
+      "safety": "safe",
+      "safetyNote": "Open Source, keine Werbung, kein Tracking. Für Android TV und Fire TV optimiert.",
+      "stores": {
+        "android": "https://play.google.com/store/apps/details?id=com.damontecres.wholphin",
+        "github": "https://github.com/damontecres/Wholphin"
+      }
+    }
+  ]
+}
