@@ -1,0 +1,179 @@
+{
+  "apps": [
+    {
+      "id": "jellyfin-mobile",
+      "name": "Jellyfin Mobile",
+      "tagline": "Offizieller Allrounder für iOS – Filme, Serien, Musik, Live TV und mehr.",
+      "iconFallback": "📱",
+      "platforms": ["ios"],
+      "targetSystem": "both",
+      "features": {
+        "music": true,
+        "videos": true,
+        "series": true,
+        "livetv": true,
+        "seerr": false,
+        "downloads": true,
+        "chromecast": true,
+        "airplay": true,
+        "carplay": false,
+        "android_auto": false,
+        "lyrics": false,
+        "karaoke": false,
+        "playlists": true
+      },
+      "ratings": {
+        "features": "mid",
+        "usability": "mid",
+        "clean": "mid",
+        "apple": "mid",
+        "spotify": "low"
+      },
+      "safety": "safe",
+      "safetyNote": "Offizieller Jellyfin-Client. Kein Tracking, keine Datenweitergabe, keine Werbung.",
+      "stores": {
+        "ios": "https://apps.apple.com/search?term=jellyfin+mobile"
+      }
+    },
+    {
+      "id": "swiftfin",
+      "name": "Swiftfin",
+      "tagline": "Nativer Video-Client in Swift – optimiert für Direct Play und Apple-Geräte.",
+      "iconFallback": "🎬",
+      "platforms": ["ios"],
+      "targetSystem": "video",
+      "features": {
+        "music": false,
+        "videos": true,
+        "series": true,
+        "livetv": true,
+        "seerr": false,
+        "downloads": true,
+        "chromecast": false,
+        "airplay": true,
+        "carplay": false,
+        "android_auto": false,
+        "lyrics": false,
+        "karaoke": false,
+        "playlists": false
+      },
+      "ratings": {
+        "features": "mid",
+        "usability": "high",
+        "clean": "high",
+        "apple": "high",
+        "spotify": "low"
+      },
+      "safety": "safe",
+      "safetyNote": "Offizieller Jellyfin-Client (Beta). Keine Datensammlung, keine Drittanbieter.",
+      "stores": {
+        "ios": "https://apps.apple.com/app/swiftfin/id1604098728"
+      }
+    },
+    {
+      "id": "streamyfin",
+      "name": "Streamyfin",
+      "tagline": "Moderner All-in-One-Client mit Musik, Video, Live TV und Jellyseerr.",
+      "iconFallback": "🌊",
+      "platforms": ["ios"],
+      "targetSystem": "both",
+      "features": {
+        "music": true,
+        "videos": true,
+        "series": true,
+        "livetv": true,
+        "seerr": true,
+        "downloads": true,
+        "chromecast": true,
+        "airplay": false,
+        "carplay": false,
+        "android_auto": false,
+        "lyrics": false,
+        "karaoke": false,
+        "playlists": true
+      },
+      "ratings": {
+        "features": "high",
+        "usability": "mid",
+        "clean": "mid",
+        "apple": "mid",
+        "spotify": "mid"
+      },
+      "safety": "caution",
+      "safetyNote": "Keine Datensammlung laut App Store, aber Weitergabe von Geräte-IDs an Dritte möglich.",
+      "stores": {
+        "ios": "https://apps.apple.com/app/streamyfin/id6593660679"
+      }
+    },
+    {
+      "id": "moonfin",
+      "name": "Moonfin",
+      "tagline": "Polierter Client für Jellyfin und Emby – Filme, Serien, Musik und Live TV.",
+      "iconFallback": "🌙",
+      "platforms": ["ios"],
+      "targetSystem": "both",
+      "features": {
+        "music": true,
+        "videos": true,
+        "series": true,
+        "livetv": true,
+        "seerr": true,
+        "downloads": true,
+        "chromecast": true,
+        "airplay": true,
+        "carplay": false,
+        "android_auto": false,
+        "lyrics": false,
+        "karaoke": false,
+        "playlists": true
+      },
+      "ratings": {
+        "features": "high",
+        "usability": "mid",
+        "clean": "mid",
+        "apple": "mid",
+        "spotify": "mid"
+      },
+      "safety": "caution",
+      "safetyNote": "Drittanbieter-App. Datenschutzrichtlinie beachten; möglicherweise werden Diagnosedaten erhoben.",
+      "stores": {
+        "ios": "https://apps.apple.com/de/app/moonfin/id6761283970"
+      }
+    },
+    {
+      "id": "strimr",
+      "name": "Strimr",
+      "tagline": "Nativer Client für Plex und Jellyfin – mit Live TV, Downloads und Seerr.",
+      "iconFallback": "🎥",
+      "platforms": ["ios"],
+      "targetSystem": "both",
+      "features": {
+        "music": true,
+        "videos": true,
+        "series": true,
+        "livetv": true,
+        "seerr": true,
+        "downloads": true,
+        "chromecast": false,
+        "airplay": false,
+        "carplay": false,
+        "android_auto": false,
+        "lyrics": false,
+        "karaoke": false,
+        "playlists": true
+      },
+      "ratings": {
+        "features": "high",
+        "usability": "high",
+        "clean": "high",
+        "apple": "high",
+        "spotify": "low"
+      },
+      "safety": "caution",
+      "safetyNote": "Diagnosedaten werden erhoben, aber nicht mit deiner Identität verknüpft.",
+      "stores": {
+        "ios": "https://apps.apple.com/na/app/strimr/id6757491271"
+      }
+    }
+  ]
+}
