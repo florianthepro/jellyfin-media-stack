@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Jellyfin Clients – Finaler Vergleich</title>
+<style>
+  :root {
+    --bg: #0f0f12; --surface: #1a1a1f; --surface2: #24242b; --border: #2e2e38;
+    --text: #e8e8ed; --text-dim: #9a9aa8; --accent: #FA243C; --accent-dim: rgba(250,36,60,0.15);
+    --green: #30d158; --yellow: #ffd60a; --orange: #ff9f0a; --blue: #0a84ff; --purple: #bf5af2;
+    --radius: 14px; --font: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: var(--font); background: var(--bg); color: var(--text); min-height: 100vh; -webkit-font-smoothing: antialiased; }
+
+  .header { padding: 24px 16px 12px; max-width: 960px; margin: 0 auto; }
+  .header h1 { font-size: 28px; font-weight: 800; letter-spacing: -0.5px; line-height: 1.15; }
+  .header h1 span { color: var(--accent); }
+  .header p { margin-top: 6px; font-size: 14px; color: var(--text-dim); line-height: 1.5; }
+
+  /* ── Filter Panel (collapsible) ── */
+  .filter-panel { max-width: 960px; margin: 0 auto 8px; padding: 0 16px; }
+  .filter-panel summary {
+    list-style: none; cursor: pointer;
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 14px 16px; display: flex; align-items: center; gap: 10px;
+    font-size: 15px; font-weight: 600; user-select: none;
+    transition: border-color 0.2s;
+  }
+  .filter-panel summary::-webkit-details-marker { display: none; }
+  .filter-panel summary::marker { content: ''; }
+  .filter-panel summary:hover { border-color: #3a3a46; }
+  .filter-panel[open] summary { border-radius: var(--radius) var(--radius) 0 0; border-bottom-color: transparent; }
+  .filter-summary-icon { font-size: 16px; }
+  .filter-summary-text { flex: 1; }
+  .filter-summary-count {
+    font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 12px;
+    background: var(--surface2); color: var(--text-dim);
+  }
+  .filter-summary-count.active { background: var(--accent); color: #fff; }
+  .filter-summary-arrow { font-size: 12px; color: var(--text-dim); transition: transform 0.2s; }
+  .filter-panel[open] .filter-summary-arrow { transform: rotate(180deg); }
+
+  .filter-content {
+    background: var(--surface); border: 1px solid var(--border); border-top: none;
+    border-radius: 0 0 var(--radius) var(--radius);
+    padding: 16px; display: flex; flex-direction: column; gap: 14px;
+  }
+  .filter-group { display: flex; flex-direction: column; gap: 8px; }
+  .filter-group-label {
+    font-size: 11px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.8px; color: var(--text-dim);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .filter-group-hint { font-size: 10px; font-weight: 500; color: var(--text-dim); text-transform: none; letter-spacing: 0; }
+  .filter-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    padding: 7px 13px; border-radius: 20px; border: 1.5px solid var(--border);
+    background: transparent; color: var(--text-dim); font-size: 13px; font-weight: 500;
+    font-family: var(--font); cursor: pointer; transition: all 0.15s; white-space: nowrap;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .chip.active { border-color: var(--accent); background: var(--accent); color: #fff; }
+  .chip:hover:not(.active) { border-color: var(--text-dim); color: var(--text); }
+
+  /* ── Sort Bar ── */
+  .sort-bar {
+    max-width: 960px; margin: 0 auto; padding: 0 16px;
+    display: flex; gap: 8px; align-items: center;
+  }
+  .sort-bar label {
+    font-size: 12px; font-weight: 600; color: var(--text-dim);
+    text-transform: uppercase; letter-spacing: 0.5px; white-space: nowrap;
+  }
+  .sort-bar select {
+    flex: 1; padding: 10px 14px; border-radius: 10px;
+    background: var(--surface); border: 1px solid var(--border);
+    color: var(--text); font-family: var(--font); font-size: 14px; font-weight: 500;
+    cursor: pointer; -webkit-appearance: none; appearance: none;
+    background-image: url("data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2212%22%20height%3D%2212%22%20viewBox%3D%220%200%2012%2012%22%3E%3Cpath%20fill%3D%22%239a9aa8%22%20d%3D%22M6%208L2%204h8z%22%2F%3E%3C%2Fsvg%3E");
+    background-repeat: no-repeat; background-position: right 14px center;
+    padding-right: 36px;
+  }
+
+  /* ── Results Bar ── */
+  .results-bar {
+    max-width: 960px; margin: 0 auto; padding: 12px 16px 8px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .results-count { font-size: 13px; color: var(--text-dim); font-weight: 500; }
+  .results-count strong { color: var(--text); }
+  .reset-btn {
+    background: none; border: none; color: var(--accent); font-size: 13px; font-weight: 600;
+    font-family: var(--font); cursor: pointer; padding: 6px 10px; border-radius: 8px;
+  }
+  .reset-btn:hover { background: var(--accent-dim); }
+
+  /* ── App Cards ── */
+  .apps-container {
+    max-width: 960px; margin: 0 auto; padding: 0 16px 100px;
+    display: flex; flex-direction: column; gap: 14px;
+  }
+  .app-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); overflow: hidden; transition: border-color 0.2s;
+  }
+  .app-card:hover { border-color: #3a3a46; }
+  .app-header { display: flex; gap: 14px; padding: 16px 16px 10px; align-items: flex-start; }
+  .app-icon {
+    width: 56px; height: 56px; border-radius: 13px; flex-shrink: 0;
+    background: var(--surface2); display: flex; align-items: center; justify-content: center;
+    font-size: 26px; overflow: hidden;
+  }
+  .app-icon img { width: 100%; height: 100%; object-fit: cover; border-radius: 13px; }
+  .app-info { flex: 1; min-width: 0; }
+  .app-name { font-size: 18px; font-weight: 700; letter-spacing: -0.3px; margin-bottom: 3px; }
+  .app-tagline { font-size: 13px; color: var(--text-dim); line-height: 1.4; margin-bottom: 8px; }
+  .app-badges { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 8px; }
+  .badge {
+    font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;
+    padding: 3px 8px; border-radius: 6px; background: var(--surface2); color: var(--text-dim);
+  }
+  .badge.ios { background: rgba(10,132,255,0.15); color: var(--blue); }
+  .badge.android { background: rgba(48,209,88,0.12); color: var(--green); }
+  .badge.web { background: rgba(191,90,242,0.12); color: var(--purple); }
+  .badge.tv { background: rgba(255,159,10,0.12); color: var(--orange); }
+  .badge.desktop { background: rgba(255,214,10,0.12); color: var(--yellow); }
+  .badge.target-music { background: rgba(250,36,60,0.12); color: var(--accent); }
+  .badge.target-video { background: rgba(10,132,255,0.12); color: var(--blue); }
+  .badge.target-both { background: rgba(191,90,242,0.12); color: var(--purple); }
+
+  .feature-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+  .feature-chip {
+    font-size: 10px; font-weight: 600; padding: 3px 7px; border-radius: 5px;
+    background: var(--surface2); color: var(--text-dim); white-space: nowrap;
+  }
+
+  /* ── Ratings ── */
+  .ratings-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+    gap: 1px; background: var(--border); margin: 0 16px;
+    border-radius: 10px; overflow: hidden;
+  }
+  .rating-item { background: var(--surface); padding: 10px 12px; }
+  .rating-label {
+    font-size: 10px; font-weight: 600; text-transform: uppercase;
+    letter-spacing: 0.5px; color: var(--text-dim); margin-bottom: 6px;
+  }
+  .rating-bar { display: flex; gap: 3px; margin-bottom: 4px; }
+  .rating-dot { height: 6px; flex: 1; border-radius: 3px; background: var(--surface2); }
+  .rating-dot.filled.high { background: var(--green); }
+  .rating-dot.filled.mid { background: var(--yellow); }
+  .rating-dot.filled.low { background: var(--orange); }
+  .rating-text { font-size: 11px; color: var(--text-dim); line-height: 1.3; }
+
+  /* ── Details Collapsible ── */
+  .app-details {
+    margin: 10px 16px 0;
+    border: 1px solid var(--border); border-radius: 10px; overflow: hidden;
+  }
+  .app-details summary {
+    list-style: none; cursor: pointer; padding: 10px 12px;
+    font-size: 12px; font-weight: 600; color: var(--text-dim);
+    display: flex; align-items: center; gap: 8px; user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .app-details summary::-webkit-details-marker { display: none; }
+  .app-details summary::marker { content: ''; }
+  .app-details summary:hover { background: var(--surface2); }
+  .app-details summary::after {
+    content: '▾'; margin-left: auto; font-size: 11px; transition: transform 0.2s;
+  }
+  .app-details[open] summary::after { transform: rotate(180deg); }
+  .details-content { padding: 0 12px 12px; font-size: 12px; line-height: 1.5; }
+  .details-section { margin-top: 8px; }
+  .details-section:first-child { margin-top: 0; }
+  .details-label {
+    font-size: 10px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.5px; color: var(--text-dim); margin-bottom: 4px;
+  }
+  .safety-line { display: flex; gap: 8px; align-items: flex-start; }
+  .safety-line.safe { color: var(--green); }
+  .safety-line.caution { color: var(--yellow); }
+  .safety-line .safety-icon { flex-shrink: 0; font-size: 14px; margin-top: 1px; }
+  .safety-line .safety-text { flex: 1; color: var(--text-dim); }
+  .safety-line .safety-text strong { color: inherit; font-weight: 700; }
+
+  /* ── Store Links ── */
+  .store-links { display: flex; gap: 8px; padding: 12px 16px 16px; flex-wrap: wrap; }
+  .store-btn {
+    display: inline-flex; align-items: center; gap: 6px; padding: 9px 16px;
+    border-radius: 10px; font-size: 13px; font-weight: 600; font-family: var(--font);
+    text-decoration: none; transition: opacity 0.15s;
+  }
+  .store-btn:hover { opacity: 0.8; }
+  .store-btn.play { background: var(--green); color: #000; }
+  .store-btn.appstore { background: var(--blue); color: #fff; }
+  .store-btn.fdroid, .store-btn.github, .store-btn.web { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+
+  /* ── States ── */
+  .empty-state, .loading-state, .error-state {
+    text-align: center; padding: 60px 24px; color: var(--text-dim);
+  }
+  .empty-state .icon, .error-state .icon { font-size: 48px; margin-bottom: 12px; }
+  .empty-state p, .error-state p, .loading-state p { font-size: 15px; line-height: 1.5; }
+  .loading-spinner {
+    width: 32px; height: 32px; border: 3px solid var(--border);
+    border-top-color: var(--accent); border-radius: 50%;
+    margin: 0 auto 16px; animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .error-state code {
+    background: var(--surface2); padding: 2px 6px; border-radius: 4px;
+    font-size: 13px; color: var(--accent); word-break: break-all;
+  }
+
+  .footer {
+    text-align: center; padding: 24px 16px 40px; font-size: 11px; color: var(--text-dim);
+    line-height: 1.6; max-width: 960px; margin: 0 auto;
+  }
+  .hidden { display: none !important; }
+
+  @media (max-width: 480px) {
+    .header h1 { font-size: 22px; }
+    .ratings-grid { grid-template-columns: repeat(2, 1fr); }
+    .app-header { padding: 14px 14px 10px; }
+    .app-icon { width: 48px; height: 48px; font-size: 22px; }
+    .app-name { font-size: 16px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Jellyfin <span>Clients</span></h1>
+  <p>Alle Clients im finalen Vergleich – Musik, Video, TV und Multi-Media. Filterbar und sortierbar.</p>
+</div>
+
+<details class="filter-panel" id="filterPanel">
+  <summary>
+    <span class="filter-summary-icon">⚙️</span>
+    <span class="filter-summary-text">Filter</span>
+    <span class="filter-summary-count" id="filterCount">Alle</span>
+    <span class="filter-summary-arrow">▾</span>
+  </summary>
+  <div class="filter-content" id="filterContent"></div>
+</details>
+
+<div class="sort-bar">
+  <label>↕ Sortieren</label>
+  <select id="sortSelect"></select>
+</div>
+
+<div class="results-bar">
+  <div class="results-count"><strong id="count">–</strong> Clients</div>
+  <button class="reset-btn" onclick="resetFilters()">Zurücksetzen</button>
+</div>
+
+<div id="app-state">
+  <div class="loading-state">
+    <div class="loading-spinner"></div>
+    <p>Lade Clients aus GitHub…</p>
+  </div>
+</div>
+
+<div class="apps-container hidden" id="apps-container"></div>
+
+<div class="footer">
+  Daten werden aus <code>data-v*.json</code>-Dateien im GitHub-Repo geladen.<br>
+  Ratings: <strong>Sicher</strong> = Open Source, kein Tracking, keine Datenweitergabe. <strong>Vorsicht</strong> = minimale Datenerhebung oder Intransparenz.
+</div>
+
+<script>
+/* ═══════════════════════════════════════════
+   KONFIGURATION
+   Trage hier dein GitHub-Repo ein.
+   Die HTML sucht automatisch alle data-v*.json
+   im angegebenen Ordner und lädt sie.
+   ═══════════════════════════════════════════ */
+const CONFIG = {
+  owner: 'florianthepro',
+  repo: 'jellyfin-media-stack',
+  branch: 'main',
+  path: 'docs'
+};
+
+// URL-Parameter überschreiben Config
+const urlParams = new URLSearchParams(window.location.search);
+['owner', 'repo', 'branch', 'path'].forEach(k => {
+  if (urlParams.has(k)) CONFIG[k] = urlParams.get(k);
+});
+
+/* ═══════════════════════════════════════════
+   KONSTANTEN
+   ═══════════════════════════════════════════ */
+const PLATFORMS = {
+  ios:     { label: 'iOS',     icon: '🍏', class: 'ios' },
+  android: { label: 'Android', icon: '🤖', class: 'android' },
+  web:     { label: 'Web',     icon: '🌐', class: 'web' },
+  desktop: { label: 'Desktop', icon: '💻', class: 'desktop' },
+  tv:      { label: 'TV',      icon: '📺', class: 'tv' }
+};
+
+const TARGETS = {
+  music: { label: 'Musik', icon: '🎵', class: 'target-music' },
+  video: { label: 'Video', icon: '🎬', class: 'target-video' },
+  both:  { label: 'Musik + Video', icon: '🎭', class: 'target-both' }
+};
+
+const FEATURES = {
+  music:        { icon: '🎵', label: 'Musik' },
+  videos:       { icon: '🎬', label: 'Filme' },
+  series:       { icon: '📺', label: 'Serien' },
+  livetv:       { icon: '📡', label: 'Live TV' },
+  seerr:        { icon: '🔍', label: 'Seerr' },
+  downloads:    { icon: '⬇️', label: 'Downloads' },
+  chromecast:   { icon: '📺', label: 'Chromecast' },
+  airplay:      { icon: '📻', label: 'AirPlay' },
+  carplay:      { icon: '🚗', label: 'CarPlay' },
+  android_auto: { icon: '🚙', label: 'Android Auto' },
+  lyrics:       { icon: '📝', label: 'Lyrics' },
+  karaoke:      { icon: '🎤', label: 'Karaoke' },
+  playlists:    { icon: '📋', label: 'Playlists' }
+};
+
+const RATING_KEYS = {
+  features:  'Funktionen',
+  usability: 'Usability',
+  clean:     'Aufgeräumt',
+  apple:     'Apple-Look',
+  spotify:   'Spotify-Look'
+};
+
+const RATING_LABELS = {
+  features:  { high: 'Sehr umfangreich', mid: 'Solide', low: 'Minimalistisch' },
+  usability: { high: 'Sehr einfach',     mid: 'Mittel', low: 'Komplex' },
+  clean:     { high: 'Sehr aufgeräumt',  mid: 'Mittel', low: 'Überladen' },
+  apple:     { high: 'Sehr ähnlich',     mid: 'Etwas ähnlich', low: 'Kaum ähnlich' },
+  spotify:   { high: 'Sehr ähnlich',     mid: 'Etwas ähnlich', low: 'Kaum ähnlich' }
+};
+
+const SORTS = [
+  { v: 'name_asc',       l: 'Name (A→Z)' },
+  { v: 'name_desc',      l: 'Name (Z→A)' },
+  { v: 'features_desc',  l: 'Funktionsumfang (hoch→niedrig)' },
+  { v: 'usability_desc', l: 'Usability (einfach→komplex)' },
+  { v: 'clean_desc',     l: 'Aufgeräumtheit (aufgeräumt→überladen)' },
+  { v: 'apple_desc',     l: 'Apple-Look (ähnlich→unähnlich)' },
+  { v: 'spotify_desc',   l: 'Spotify-Look (ähnlich→unähnlich)' },
+  { v: 'safety_first',   l: 'Sicherheit (sicher zuerst)' }
+];
+
+/* ═══════════════════════════════════════════
+   STATE
+   ═══════════════════════════════════════════ */
+const state = {
+  platforms: [],
+  targetSystem: 'all',
+  features: [],
+  safety: 'all',
+  ratings: { features: 'all', usability: 'all', clean: 'all', apple: 'all', spotify: 'all' },
+  sort: 'name_asc'
+};
+
+let apps = [];
+
+/* ═══════════════════════════════════════════
+   URL PERSISTENCE
+   ═══════════════════════════════════════════ */
+function loadFromURL() {
+  if (urlParams.has('platforms')) state.platforms = urlParams.get('platforms').split(',').filter(Boolean);
+  if (urlParams.has('target') && urlParams.get('target') !== 'all') state.targetSystem = urlParams.get('target');
+  if (urlParams.has('features')) state.features = urlParams.get('features').split(',').filter(Boolean);
+  if (urlParams.has('safety') && urlParams.get('safety') !== 'all') state.safety = urlParams.get('safety');
+  Object.keys(state.ratings).forEach(k => {
+    if (urlParams.has('r_' + k) && urlParams.get('r_' + k) !== 'all') state.ratings[k] = urlParams.get('r_' + k);
+  });
+  if (urlParams.has('sort')) state.sort = urlParams.get('sort');
+}
+
+function saveToURL() {
+  const p = new URLSearchParams();
+  if (state.platforms.length) p.set('platforms', state.platforms.join(','));
+  if (state.targetSystem !== 'all') p.set('target', state.targetSystem);
+  if (state.features.length) p.set('features', state.features.join(','));
+  if (state.safety !== 'all') p.set('safety', state.safety);
+  Object.entries(state.ratings).forEach(([k, v]) => { if (v !== 'all') p.set('r_' + k, v); });
+  if (state.sort !== 'name_asc') p.set('sort', state.sort);
+  if (CONFIG.owner !== 'DEIN-USERNAME') p.set('owner', CONFIG.owner);
+  if (CONFIG.repo !== 'DEIN-REPO') p.set('repo', CONFIG.repo);
+  if (CONFIG.branch !== 'main') p.set('branch', CONFIG.branch);
+  if (CONFIG.path !== 'data') p.set('path', CONFIG.path);
+  history.replaceState(null, '', p.toString() ? '?' + p.toString() : window.location.pathname);
+}
+
+/* ═══════════════════════════════════════════
+   GITHUB DATA LOADING
+   ═══════════════════════════════════════════ */
+async function loadFromGitHub() {
+  const apiUrl = `https://api.github.com/repos/${CONFIG.owner}/${CONFIG.repo}/contents/${CONFIG.path}?ref=${CONFIG.branch}`;
+  const listRes = await fetch(apiUrl);
+  if (!listRes.ok) throw new Error(`GitHub API: HTTP ${listRes.status} – prüfe Owner/Repo/Pfad/Branch.`);
+  const files = await listRes.json();
+
+  const dataFiles = files
+    .filter(f => /^data-v\d+\.json$/i.test(f.name))
+    .map(f => ({ num: parseInt(f.name.match(/\d+/)[0], 10), url: f.download_url, name: f.name }))
+    .sort((a, b) => a.num - b.num);
+
+  if (dataFiles.length === 0) throw new Error('Keine data-v*.json-Dateien im Ordner gefunden.');
+
+  const results = await Promise.all(
+    dataFiles.map(f => fetch(f.url).then(r => {
+      if (!r.ok) throw new Error(`Konnte ${f.name} nicht laden`);
+      return r.json();
+    }))
+  );
+
+  const merged = [];
+  const seenIds = new Set();
+  for (const data of results) {
+    if (!data.apps || !Array.isArray(data.apps)) continue;
+    for (const app of data.apps) {
+      if (app.id && !seenIds.has(app.id)) {
+        seenIds.add(app.id);
+        merged.push(app);
+      }
+    }
+  }
+  return merged;
+}
+
+/* ═══════════════════════════════════════════
+   FILTER RENDERING
+   ═══════════════════════════════════════════ */
+function renderFilters() {
+  const container = document.getElementById('filterContent');
+  container.innerHTML = '';
+
+  // Plattform (multi, AND)
+  container.appendChild(buildGroup(
+    'Plattform', 'App muss alle gewählten Plattformen unterstützen',
+    Object.entries(PLATFORMS).map(([k, p]) => ({ v: k, l: `${p.icon} ${p.label}` })),
+    state.platforms, (v, active) => {
+      if (active) {
+        if (!state.platforms.includes(v)) state.platforms.push(v);
+      } else {
+        state.platforms = state.platforms.filter(p => p !== v);
+      }
+    },
+    null, true
+  ));
+
+  // Zielsystem (single)
+  container.appendChild(buildGroup(
+    'Zielsystem', null,
+    [{ v: 'all', l: 'Alle' }, ...Object.entries(TARGETS).map(([k, t]) => ({ v: k, l: `${t.icon} ${t.label}` }))],
+    [state.targetSystem],
+    (v) => { state.targetSystem = v; },
+    null, false
+  ));
+
+  // Funktionen (multi, AND)
+  container.appendChild(buildGroup(
+    'Funktionen', 'App muss alle gewählten Funktionen haben',
+    Object.entries(FEATURES).map(([k, f]) => ({ v: k, l: `${f.icon} ${f.label}` })),
+    state.features, (v, active) => {
+      if (active) {
+        if (!state.features.includes(v)) state.features.push(v);
+      } else {
+        state.features = state.features.filter(f => f !== v);
+      }
+    },
+    null, true
+  ));
+
+  // Sicherheit (single)
+  container.appendChild(buildGroup(
+    'Sicherheit', null,
+    [{ v: 'all', l: 'Alle' }, { v: 'safe', l: '✅ Sicher' }, { v: 'caution', l: '⚠️ Vorsicht' }],
+    [state.safety],
+    (v) => { state.safety = v; },
+    null, false
+  ));
+
+  // Ratings (each single)
+  Object.entries(RATING_KEYS).forEach(([key, label]) => {
+    container.appendChild(buildGroup(
+      label, null,
+      [{ v: 'all', l: 'Alle' }, { v: 'high', l: 'Hoch' }, { v: 'mid', l: 'Mittel' }, { v: 'low', l: 'Niedrig' }],
+      [state.ratings[key]],
+      (v) => { state.ratings[key] = v; },
+      null, false
+    ));
+  });
+
+  updateFilterSummary();
+}
+
+function buildGroup(label, hint, options, activeValues, onChange, _unused, multi) {
+  const group = document.createElement('div');
+  group.className = 'filter-group';
+
+  const lbl = document.createElement('div');
+  lbl.className = 'filter-group-label';
+  lbl.innerHTML = `<span>${label}</span>${hint ? `<span class="filter-group-hint">${hint}</span>` : ''}`;
+  group.appendChild(lbl);
+
+  const chips = document.createElement('div');
+  chips.className = 'filter-chips';
+
+  options.forEach(opt => {
+    const btn = document.createElement('button');
+    btn.className = 'chip' + (activeValues.includes(opt.v) ? ' active' : '');
+    btn.textContent = opt.l;
+    btn.dataset.value = opt.v;
+    btn.onclick = () => {
+      const isActive = btn.classList.contains('active');
+      const newActive = !isActive;
+      btn.classList.toggle('active', newActive);
+      onChange(opt.v, newActive);
+      // Reset other chips if single-select (non-'all' option)
+      if (!multi && newActive) {
+        chips.querySelectorAll('.chip').forEach(c => {
+          if (c !== btn) c.classList.remove('active');
+        });
+        // Special: if 'all' selected, keep it active
+      }
+      if (!multi && opt.v === 'all' && newActive) {
+        chips.querySelectorAll('.chip').forEach(c => c.classList.toggle('active', c === btn));
+      }
+      saveToURL();
+      updateFilterSummary();
+      applyFilters();
+    };
+    chips.appendChild(btn);
+  });
+  group.appendChild(chips);
+  return group;
+}
+
+function updateFilterSummary() {
+  const active = [
+    state.platforms.length,
+    state.targetSystem !== 'all' ? 1 : 0,
+    state.features.length,
+    state.safety !== 'all' ? 1 : 0,
+    ...Object.values(state.ratings).filter(v => v !== 'all').map(() => 1)
+  ].reduce((a, b) => a + b, 0);
+  const el = document.getElementById('filterCount');
+  el.textContent = active === 0 ? 'Alle' : `${active} aktiv`;
+  el.classList.toggle('active', active > 0);
+}
+
+/* ═══════════════════════════════════════════
+   SORT DROPDOWN
+   ═══════════════════════════════════════════ */
+function renderSortOptions() {
+  const sel = document.getElementById('sortSelect');
+  sel.innerHTML = '';
+  SORTS.forEach(s => {
+    const opt = document.createElement('option');
+    opt.value = s.v;
+    opt.textContent = s.l;
+    sel.appendChild(opt);
+  });
+  sel.value = state.sort;
+  sel.onchange = () => {
+    state.sort = sel.value;
+    saveToURL();
+    applyFilters();
+  };
+}
+
+/* ═══════════════════════════════════════════
+   ICON RESOLUTION
+   ═══════════════════════════════════════════ */
+const iconCache = {};
+
+async function resolveIcon(app) {
+  if (app.iconUrl) return app.iconUrl;
+  if (iconCache[app.id]) return iconCache[app.id];
+  if (app.platforms && app.platforms.includes('ios')) {
+    try {
+      const res = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(app.name)}&entity=software&limit=1`);
+      const data = await res.json();
+      const art = data.results?.[0]?.artworkUrl100;
+      if (art) {
+        const hi = art.replace('100x100bb', '200x200bb').replace('100x100', '200x200');
+        iconCache[app.id] = hi;
+        return hi;
+      }
+    } catch (e) {}
+  }
+  return null;
+}
+
+/* ═══════════════════════════════════════════
+   APP RENDERING
+   ═══════════════════════════════════════════ */
+async function renderApps() {
+  const container = document.getElementById('apps-container');
+  container.innerHTML = '';
+
+  for (const app of apps) {
+    const card = document.createElement('div');
+    card.className = 'app-card';
+    card.dataset.id = app.id;
+    card.dataset.platforms = (app.platforms || []).join(',');
+    card.dataset.targetSystem = app.targetSystem || '';
+    card.dataset.features = Object.entries(app.features || {}).filter(([_, v]) => v).map(([k]) => k).join(',');
+    card.dataset.safety = app.safety || '';
+    card.dataset.ratings = JSON.stringify(app.ratings || {});
+
+    // Header
+    const header = document.createElement('div');
+    header.className = 'app-header';
+
+    const iconDiv = document.createElement('div');
+    iconDiv.className = 'app-icon';
+    iconDiv.textContent = app.iconFallback || '📦';
+    header.appendChild(iconDiv);
+    resolveIcon(app).then(url => {
+      if (url) {
+        iconDiv.innerHTML = '';
+        const img = document.createElement('img');
+        img.src = url;
+        img.alt = app.name;
+        img.onerror = () => { iconDiv.textContent = app.iconFallback || '📦'; };
+        iconDiv.appendChild(img);
+      }
+    });
+
+    const info = document.createElement('div');
+    info.className = 'app-info';
+
+    const name = document.createElement('div');
+    name.className = 'app-name';
+    name.textContent = app.name;
+    info.appendChild(name);
+
+    const tag = document.createElement('div');
+    tag.className = 'app-tagline';
+    tag.textContent = app.tagline || '';
+    info.appendChild(tag);
+
+    // Badges: Plattformen + Zielsystem
+    const badges = document.createElement('div');
+    badges.className = 'app-badges';
+    (app.platforms || []).forEach(p => {
+      const pl = PLATFORMS[p];
+      if (!pl) return;
+      const b = document.createElement('span');
+      b.className = 'badge ' + pl.class;
+      b.textContent = `${pl.icon} ${pl.label}`;
+      badges.appendChild(b);
+    });
+    if (app.targetSystem && TARGETS[app.targetSystem]) {
+      const t = TARGETS[app.targetSystem];
+      const b = document.createElement('span');
+      b.className = 'badge ' + t.class;
+      b.textContent = `${t.icon} ${t.label}`;
+      badges.appendChild(b);
+    }
+    info.appendChild(badges);
+
+    // Feature chips (nur aktive)
+    const featureChips = document.createElement('div');
+    featureChips.className = 'feature-chips';
+    Object.entries(app.features || {}).forEach(([k, v]) => {
+      if (!v || !FEATURES[k]) return;
+      const f = FEATURES[k];
+      const chip = document.createElement('span');
+      chip.className = 'feature-chip';
+      chip.textContent = `${f.icon} ${f.label}`;
+      featureChips.appendChild(chip);
+    });
+    info.appendChild(featureChips);
+
+    header.appendChild(info);
+    card.appendChild(header);
+
+    // Ratings
+    if (app.ratings) {
+      const grid = document.createElement('div');
+      grid.className = 'ratings-grid';
+      Object.entries(RATING_KEYS).forEach(([key, label]) => {
+        const val = app.ratings[key];
+        if (!val) return;
+        const item = document.createElement('div');
+        item.className = 'rating-item';
+        const lbl = document.createElement('div');
+        lbl.className = 'rating-label';
+        lbl.textContent = label;
+        const bar = document.createElement('div');
+        bar.className = 'rating-bar';
+        const fillCount = val === 'high' ? 5 : val === 'mid' ? 3 : 2;
+        for (let i = 0; i < 5; i++) {
+          const dot = document.createElement('div');
+          dot.className = 'rating-dot' + (i < fillCount ? ' filled ' + val : '');
+          bar.appendChild(dot);
+        }
+        const txt = document.createElement('div');
+        txt.className = 'rating-text';
+        txt.textContent = RATING_LABELS[key]?.[val] || val;
+        item.append(lbl, bar, txt);
+        grid.appendChild(item);
+      });
+      card.appendChild(grid);
+    }
+
+    // Details (collapsible): Sicherheit + Feature-Liste
+    const details = document.createElement('details');
+    details.className = 'app-details';
+    const summary = document.createElement('summary');
+    summary.textContent = 'Details zu Sicherheit & Funktionen';
+    details.appendChild(summary);
+
+    const dContent = document.createElement('div');
+    dContent.className = 'details-content';
+
+    if (app.safety) {
+      const sec = document.createElement('div');
+      sec.className = 'details-section';
+      const lbl = document.createElement('div');
+      lbl.className = 'details-label';
+      lbl.textContent = 'Sicherheit';
+      const line = document.createElement('div');
+      line.className = 'safety-line ' + app.safety;
+      const icon = document.createElement('span');
+      icon.className = 'safety-icon';
+      icon.textContent = app.safety === 'safe' ? '🔒' : '⚠️';
+      const text = document.createElement('span');
+      text.className = 'safety-text';
+      const strong = document.createElement('strong');
+      strong.textContent = (app.safety === 'safe' ? 'Sicher. ' : 'Vorsicht. ');
+      text.appendChild(strong);
+      text.appendChild(document.createTextNode(app.safetyNote || ''));
+      line.append(icon, text);
+      sec.append(lbl, line);
+      dContent.appendChild(sec);
+    }
+
+    const allFeatures = Object.entries(app.features || {});
+    if (allFeatures.length > 0) {
+      const sec = document.createElement('div');
+      sec.className = 'details-section';
+      const lbl = document.createElement('div');
+      lbl.className = 'details-label';
+      lbl.textContent = 'Alle Funktionen';
+      sec.appendChild(lbl);
+      const chipsWrap = document.createElement('div');
+      chipsWrap.className = 'feature-chips';
+      allFeatures.forEach(([k, v]) => {
+        if (!FEATURES[k]) return;
+        const f = FEATURES[k];
+        const chip = document.createElement('span');
+        chip.className = 'feature-chip';
+        chip.style.opacity = v ? '1' : '0.35';
+        chip.textContent = `${v ? '✓' : '✗'} ${f.icon} ${f.label}`;
+        chipsWrap.appendChild(chip);
+      });
+      sec.appendChild(chipsWrap);
+      dContent.appendChild(sec);
+    }
+    details.appendChild(dContent);
+    card.appendChild(details);
+
+    // Store Links
+    if (app.stores) {
+      const links = document.createElement('div');
+      links.className = 'store-links';
+      const storeMap = {
+        ios: { class: 'appstore', label: '🍏 App Store' },
+        android: { class: 'play', label: '▶ Google Play' },
+        fdroid: { class: 'fdroid', label: '📦 F-Droid' },
+        github: { class: 'github', label: '🐙 GitHub' },
+        web: { class: 'web', label: '🌐 Web' }
+      };
+      Object.entries(storeMap).forEach(([key, cfg]) => {
+        if (app.stores[key]) {
+          const a = document.createElement('a');
+          a.href = app.stores[key];
+          a.target = '_blank';
+          a.rel = 'noopener';
+          a.className = 'store-btn ' + cfg.class;
+          a.textContent = cfg.label;
+          links.appendChild(a);
+        }
+      });
+      if (links.children.length > 0) card.appendChild(links);
+    }
+
+    container.appendChild(card);
+  }
+}
+
+/* ═══════════════════════════════════════════
+   FILTER + SORT
+   ═══════════════════════════════════════════ */
+function matchesFilters(app) {
+  // Plattform (AND): App muss ALLE gewählten unterstützen
+  if (state.platforms.length > 0) {
+    for (const p of state.platforms) {
+      if (!app.platforms || !app.platforms.includes(p)) return false;
+    }
+  }
+  // Zielsystem
+  if (state.targetSystem !== 'all' && app.targetSystem !== state.targetSystem) return false;
+  // Features (AND): App muss ALLE gewählten haben
+  if (state.features.length > 0) {
+    for (const f of state.features) {
+      if (!app.features || !app.features[f]) return false;
+    }
+  }
+  // Sicherheit
+  if (state.safety !== 'all' && app.safety !== state.safety) return false;
+  // Ratings
+  for (const [key, val] of Object.entries(state.ratings)) {
+    if (val !== 'all' && app.ratings?.[key] !== val) return false;
+  }
+  return true;
+}
+
+const ratingValue = (r) => r === 'high' ? 3 : r === 'mid' ? 2 : r === 'low' ? 1 : 0;
+
+function sortApps(list) {
+  const sorted = [...list];
+  switch (state.sort) {
+    case 'name_asc': sorted.sort((a, b) => a.name.localeCompare(b.name)); break;
+    case 'name_desc': sorted.sort((a, b) => b.name.localeCompare(a.name)); break;
+    case 'features_desc': sorted.sort((a, b) => ratingValue(b.ratings?.features) - ratingValue(a.ratings?.features)); break;
+    case 'usability_desc': sorted.sort((a, b) => ratingValue(b.ratings?.usability) - ratingValue(a.ratings?.usability)); break;
+    case 'clean_desc': sorted.sort((a, b) => ratingValue(b.ratings?.clean) - ratingValue(a.ratings?.clean)); break;
+    case 'apple_desc': sorted.sort((a, b) => ratingValue(b.ratings?.apple) - ratingValue(a.ratings?.apple)); break;
+    case 'spotify_desc': sorted.sort((a, b) => ratingValue(b.ratings?.spotify) - ratingValue(a.ratings?.spotify)); break;
+    case 'safety_first': sorted.sort((a, b) => (a.safety === 'safe' ? 0 : 1) - (b.safety === 'safe' ? 0 : 1)); break;
+  }
+  return sorted;
+}
+
+function applyFilters() {
+  const container = document.getElementById('apps-container');
+  const cards = Array.from(container.querySelectorAll('.app-card'));
+
+  // Filter + Visibility
+  const visible = [];
+  cards.forEach(card => {
+    const app = apps.find(a => a.id === card.dataset.id);
+    if (!app) return;
+    const show = matchesFilters(app);
+    card.classList.toggle('hidden', !show);
+    if (show) visible.push({ card, app });
+  });
+
+  // Sort
+  visible.sort((a, b) => sortApps([a.app, b.app])[0] === a.app ? -1 : 1);
+
+  // Reorder DOM (append in sorted order)
+  visible.forEach(({ card }) => container.appendChild(card));
+  // Hidden bleiben im DOM, aber hidden
+
+  // Count
+  document.getElementById('count').textContent = visible.length;
+  document.getElementById('apps-container').classList.toggle('hidden', visible.length === 0);
+
+  let empty = document.querySelector('.empty-state');
+  if (visible.length === 0 && !empty) {
+    empty = document.createElement('div');
+    empty.className = 'empty-state';
+    empty.innerHTML = '<div class="icon">🔍</div><p>Keine Clients passen zu deinen Filtern.</p>';
+    document.getElementById('apps-container').after(empty);
+  } else if (visible.length > 0 && empty) {
+    empty.remove();
+  }
+}
+
+function resetFilters() {
+  state.platforms = [];
+  state.targetSystem = 'all';
+  state.features = [];
+  state.safety = 'all';
+  Object.keys(state.ratings).forEach(k => state.ratings[k] = 'all');
+  state.sort = 'name_asc';
+  document.getElementById('sortSelect').value = 'name_asc';
+  saveToURL();
+  renderFilters();
+  applyFilters();
+}
+
+/* ═══════════════════════════════════════════
+   INIT
+   ═══════════════════════════════════════════ */
+async function init() {
+  loadFromURL();
+  renderFilters();
+  renderSortOptions();
+
+  try {
+    apps = await loadFromGitHub();
+    document.getElementById('app-state').remove();
+    document.getElementById('apps-container').classList.remove('hidden');
+    await renderApps();
+    applyFilters();
+  } catch (err) {
+    document.getElementById('app-state').innerHTML = `
+      <div class="error-state">
+        <div class="icon">⚠️</div>
+        <p><strong>Konnte Daten nicht laden.</strong><br><br>
+        ${err.message}<br><br>
+        <strong>Prüfe die GitHub-Konfiguration oben in der HTML:</strong><br>
+        <code>owner</code>, <code>repo</code>, <code>branch</code>, <code>path</code><br><br>
+        Das Repo muss <strong>public</strong> sein und Dateien im Format<br>
+        <code>data-v1.json</code>, <code>data-v2.json</code> … enthalten.<br><br>
+        Alternativ per URL: <code>?owner=…&repo=…&path=…</code></p>
+      </div>`;
+  }
+}
+
+init();
+</script>
+</body>
+</html>
