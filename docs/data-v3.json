@@ -1,0 +1,225 @@
+{
+  "apps": [
+    {
+      "id": "discrete",
+      "name": "Discrete",
+      "tagline": "Leichtgewichtiger, leistungsstarker Jellyfin-Musikplayer mit Fokus auf Geschwindigkeit und detaillierte Offline-Steuerung.",
+      "iconFallback": "💎",
+      "platforms": ["ios"],
+      "targetSystem": "music",
+      "features": {
+        "music": true, "videos": false, "series": false, "livetv": false,
+        "seerr": false, "downloads": true, "chromecast": false, "airplay": false,
+        "carplay": false, "android_auto": false, "lyrics": false, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "mid", "usability": "mid", "clean": "mid", "apple": "high", "spotify": "low" },
+      "safety": "caution",
+      "safetyNote": "Diagnosedaten werden erhoben, aber nicht mit deiner Identität verknüpft („Data Not Linked to You“).",
+      "stores": { "ios": "https://apps.apple.com/app/discrete/id6746067740" }
+    },
+    {
+      "id": "fintunes",
+      "name": "Fintunes",
+      "tagline": "Schlanker Streaming-Player mit Fokus auf Suche, Downloads und AirPlay/Chromecast.",
+      "iconFallback": "📻",
+      "iconUrl": "https://github.com/leinelissen.png",
+      "platforms": ["ios"],
+      "targetSystem": "music",
+      "features": {
+        "music": true, "videos": false, "series": false, "livetv": false,
+        "seerr": false, "downloads": true, "chromecast": true, "airplay": true,
+        "carplay": false, "android_auto": false, "lyrics": false, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "mid", "usability": "high", "clean": "high", "apple": "low", "spotify": "low" },
+      "safety": "caution",
+      "safetyNote": "Open Source, aber optionale Crash-Logging/Analytics (opt-in).",
+      "stores": { "ios": "https://apps.apple.com/app/fintunes/id1551758469" }
+    },
+    {
+      "id": "manet",
+      "name": "Manet",
+      "tagline": "Minimalistischer, nativer iOS-Player mit CarPlay- und Siri-Integration.",
+      "iconFallback": "🎨",
+      "platforms": ["ios"],
+      "targetSystem": "music",
+      "features": {
+        "music": true, "videos": false, "series": false, "livetv": false,
+        "seerr": false, "downloads": true, "chromecast": false, "airplay": false,
+        "carplay": true, "android_auto": false, "lyrics": false, "karaoke": false,
+        "playlists": false
+      },
+      "ratings": { "features": "low", "usability": "high", "clean": "high", "apple": "low", "spotify": "low" },
+      "safety": "caution",
+      "safetyNote": "Diagnosedaten werden erhoben, aber nicht mit deiner Identität verknüpft.",
+      "stores": { "ios": "https://apps.apple.com/app/manet-music/id6470928235" }
+    },
+    {
+      "id": "jellystream",
+      "name": "JellyStream",
+      "tagline": "Funktionsreicher Player mit Gapless Playback, Crossfade, CarPlay und synchronisierten Lyrics.",
+      "iconFallback": "🌊",
+      "platforms": ["ios"],
+      "targetSystem": "music",
+      "features": {
+        "music": true, "videos": false, "series": false, "livetv": false,
+        "seerr": false, "downloads": true, "chromecast": false, "airplay": false,
+        "carplay": true, "android_auto": false, "lyrics": true, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "mid", "usability": "high", "clean": "mid", "apple": "mid", "spotify": "low" },
+      "safety": "safe",
+      "safetyNote": "Laut App Store: „Data Not Collected“ – keine Datensammlung.",
+      "stores": { "ios": "https://apps.apple.com/app/jellystream/id6759179966" }
+    },
+    {
+      "id": "reeltone",
+      "name": "Reeltone",
+      "tagline": "Nativer Player mit Retro-Kassetten-Look, Offline-Downloads, AirPlay und synchronisierten Lyrics.",
+      "iconFallback": "📼",
+      "platforms": ["ios"],
+      "targetSystem": "music",
+      "features": {
+        "music": true, "videos": false, "series": false, "livetv": false,
+        "seerr": false, "downloads": true, "chromecast": false, "airplay": true,
+        "carplay": false, "android_auto": false, "lyrics": true, "karaoke": false,
+        "playlists": false
+      },
+      "ratings": { "features": "mid", "usability": "high", "clean": "mid", "apple": "low", "spotify": "low" },
+      "safety": "safe",
+      "safetyNote": "Laut App Store: „Data Not Collected“ – keine Datensammlung.",
+      "stores": { "ios": "https://apps.apple.com/app/reeltone-music-for-jellyfin/id6792892065" }
+    },
+    {
+      "id": "jellify",
+      "name": "Jellify",
+      "tagline": "Open-Source-Player mit modernem React-Native-Interface, Offline-Support und CarPlay (WIP).",
+      "iconFallback": "🪼",
+      "iconUrl": "https://github.com/Jellify-Music.png",
+      "platforms": ["ios"],
+      "targetSystem": "music",
+      "features": {
+        "music": true, "videos": false, "series": false, "livetv": false,
+        "seerr": false, "downloads": true, "chromecast": false, "airplay": false,
+        "carplay": true, "android_auto": false, "lyrics": false, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "mid", "usability": "low", "clean": "mid", "apple": "low", "spotify": "mid" },
+      "safety": "caution",
+      "safetyNote": "Open Source, aber anonymisierte Nutzungsdaten und Diagnose werden erhoben (opt-in Monitoring).",
+      "stores": { "ios": "https://apps.apple.com/app/jellify/id6736884612" }
+    },
+    {
+      "id": "jellyjams",
+      "name": "JellyJams",
+      "tagline": "Native SwiftUI-App mit starker Siri-Integration, CarPlay, AirPlay und Gapless Playback.",
+      "iconFallback": "🍓",
+      "iconUrl": "https://github.com/PatrickTCB.png",
+      "platforms": ["ios"],
+      "targetSystem": "music",
+      "features": {
+        "music": true, "videos": false, "series": false, "livetv": false,
+        "seerr": false, "downloads": true, "chromecast": false, "airplay": true,
+        "carplay": true, "android_auto": false, "lyrics": false, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "mid", "usability": "high", "clean": "high", "apple": "mid", "spotify": "low" },
+      "safety": "safe",
+      "safetyNote": "Open Source, native App, keine bekannte Datensammlung.",
+      "stores": { "ios": "https://apps.apple.com/search?term=jellyjams" }
+    },
+    {
+      "id": "jellyamp",
+      "name": "JellyAmp",
+      "tagline": "Nativer Player für Jellyfin und Audiobookshelf – mit Apple Watch, CarPlay und Offline-Sync.",
+      "iconFallback": "📻",
+      "platforms": ["ios"],
+      "targetSystem": "music",
+      "features": {
+        "music": true, "videos": false, "series": false, "livetv": false,
+        "seerr": false, "downloads": true, "chromecast": false, "airplay": true,
+        "carplay": true, "android_auto": false, "lyrics": true, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "mid", "usability": "high", "clean": "mid", "apple": "mid", "spotify": "low" },
+      "safety": "caution",
+      "safetyNote": "Anonyme, aggregierte App-Nutzungsdaten werden aufgezeichnet, aber nie mit deiner Identität verknüpft oder mit Hörinhalten.",
+      "stores": { "ios": "https://apps.apple.com/app/jellyamp-listen-everywhere/id6762120337" }
+    },
+    {
+      "id": "jellybox",
+      "name": "JellyBox Player",
+      "tagline": "Kostenloser Client für Jellyfin, Emby und Navidrome mit CarPlay und synchronisierten Lyrics.",
+      "iconFallback": "📦",
+      "iconUrl": "https://github.com/ProdigyTech-Group.png",
+      "platforms": ["ios"],
+      "targetSystem": "music",
+      "features": {
+        "music": true, "videos": false, "series": false, "livetv": false,
+        "seerr": false, "downloads": true, "chromecast": true, "airplay": false,
+        "carplay": true, "android_auto": false, "lyrics": true, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "mid", "usability": "mid", "clean": "mid", "apple": "low", "spotify": "mid" },
+      "safety": "safe",
+      "safetyNote": "Laut App Store: „Der Entwickler erhebt keine Daten“ – keine Datensammlung.",
+      "stores": { "ios": "https://apps.apple.com/app/jellybox-player/id6469732117" }
+    },
+    {
+      "id": "moonjelly",
+      "name": "Moonjelly",
+      "tagline": "Schlanker iOS-Player mit Vinyl-Animation und Fokus auf Privatsphäre.",
+      "iconFallback": "🌙",
+      "iconUrl": "https://github.com/kniffen.png",
+      "platforms": ["ios"],
+      "targetSystem": "music",
+      "features": {
+        "music": true, "videos": false, "series": false, "livetv": false,
+        "seerr": false, "downloads": false, "chromecast": false, "airplay": false,
+        "carplay": false, "android_auto": false, "lyrics": false, "karaoke": false,
+        "playlists": false
+      },
+      "ratings": { "features": "mid", "usability": "high", "clean": "mid", "apple": "mid", "spotify": "low" },
+      "safety": "safe",
+      "safetyNote": "Keine Analytics, kein Tracking, keine Werbung. Passwort geht nur an deinen Server.",
+      "stores": { "ios": "https://apps.apple.com/app/moonjelly-jellyfin-player/id6474969818" }
+    },
+    {
+      "id": "finer",
+      "name": "Finer",
+      "tagline": "Native iOS-App mit sehr sauberem, macOS-Music-ähnlichem Layout.",
+      "iconFallback": "✨",
+      "platforms": ["ios"],
+      "targetSystem": "music",
+      "features": {
+        "music": true, "videos": false, "series": false, "livetv": false,
+        "seerr": false, "downloads": false, "chromecast": false, "airplay": true,
+        "carplay": true, "android_auto": false, "lyrics": false, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "mid", "usability": "high", "clean": "high", "apple": "high", "spotify": "low" },
+      "safety": "safe",
+      "safetyNote": "Keine Datensammlung laut App-Store-Angabe („Data Not Collected“).",
+      "stores": { "ios": "https://apps.apple.com/app/finer-jellyfin-music-player/id6738301953" }
+    },
+    {
+      "id": "sonara",
+      "name": "Sonara",
+      "tagline": "Nativer iOS-Musikplayer mit Cover Flow, CarPlay und Lyrics (TestFlight-Beta).",
+      "iconFallback": "🎵",
+      "platforms": ["ios"],
+      "targetSystem": "music",
+      "features": {
+        "music": true, "videos": false, "series": false, "livetv": false,
+        "seerr": false, "downloads": false, "chromecast": false, "airplay": false,
+        "carplay": true, "android_auto": false, "lyrics": true, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "mid", "usability": "mid", "clean": "mid", "apple": "high", "spotify": "low" },
+      "safety": "caution",
+      "safetyNote": "Beta-Software (TestFlight). Datenschutzinformationen noch nicht final.",
+      "stores": { "ios": "https://testflight.apple.com/join/sonara" }
+    }
+  ]
+}
