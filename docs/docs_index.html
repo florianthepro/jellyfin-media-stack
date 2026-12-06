@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101218">
+  <title>Jellyfin-Clients vergleichen</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #101218;
+      --surface: #191d26;
+      --surface-raised: #202633;
+      --border: #303847;
+      --text: #f3f5f8;
+      --muted: #aab3c2;
+      --accent: #aa5cff;
+      --accent-soft: #332342;
+      --green: #67d9a1;
+      --yellow: #f3cb69;
+      --red: #ff9a91;
+      --radius: 16px;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.5; }
+    button, input, select { font: inherit; }
+    button, select, input[type="search"] {
+      color: var(--text);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+
+    a { color: inherit; }
+    .wrap { width: min(1120px, calc(100% - 32px)); margin-inline: auto; }
+    .topbar {
+      position: sticky; top: 0; z-index: 5;
+      border-bottom: 1px solid var(--border);
+      background: rgb(16 18 24 / 92%);
+      backdrop-filter: blur(14px);
+    }
+    .topbar-inner { min-height: 58px; display: flex; align-items: center; gap: 12px; }
+    .brand { font-weight: 800; letter-spacing: -.03em; }
+    .brand span { color: var(--accent); }
+    .hero { padding: 38px 0 22px; }
+    h1 { margin: 0; font-size: clamp(2rem, 5vw, 3.2rem); letter-spacing: -.05em; line-height: 1.08; }
+    .hero p { max-width: 700px; margin: 12px 0 0; color: var(--muted); }
+    .subtle { color: var(--muted); font-size: .9rem; }
+
+    .toolbar {
+      display: grid;
+      grid-template-columns: minmax(220px, 1fr) repeat(2, minmax(150px, 190px));
+      gap: 10px;
+      margin: 12px 0;
+    }
+    input[type="search"], select { width: 100%; min-height: 44px; padding: 9px 12px; }
+    .filter-panel {
+      padding: 16px;
+      margin: 12px 0 18px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+    .filter-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+    .filter-heading h2 { margin: 0; font-size: 1rem; }
+    .filter-groups { display: grid; gap: 16px; margin-top: 14px; }
+    .group-title { display: block; margin-bottom: 7px; color: var(--muted); font-size: .78rem; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; }
+    .chips { display: flex; flex-wrap: wrap; gap: 7px; }
+    .chip {
+      min-height: 36px; padding: 6px 11px; cursor: pointer;
+      color: var(--muted); border-radius: 999px;
+    }
+    .chip[aria-pressed="true"] { color: white; border-color: var(--accent); background: var(--accent-soft); }
+    .chip:hover, button:hover, select:hover { border-color: var(--accent); }
+    .filter-options { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+    .checkline { display: inline-flex; gap: 8px; align-items: center; color: var(--muted); font-size: .9rem; }
+    input[type="checkbox"] { accent-color: var(--accent); }
+    .clear-button { min-height: 36px; padding: 6px 11px; cursor: pointer; }
+    .results-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 18px 0 10px; }
+    .results-bar p { margin: 0; color: var(--muted); }
+    .results-bar strong { color: var(--text); }
+
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding-bottom: 40px; }
+    .card {
+      min-width: 0; padding: 17px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    }
+    .card-top { display: flex; justify-content: space-between; gap: 14px; align-items: flex-start; }
+    .card h2 { margin: 0; font-size: 1.1rem; letter-spacing: -.02em; }
+    .tagline { margin: 6px 0 0; color: var(--muted); font-size: .92rem; }
+    .category {
+      flex: 0 0 auto; padding: 4px 8px; border-radius: 999px;
+      color: #e8d4ff; background: var(--accent-soft); font-size: .75rem; font-weight: 700;
+    }
+    .badges, .features, .links, .ratings { display: flex; flex-wrap: wrap; gap: 6px; }
+    .badges { margin-top: 13px; }
+    .badge, .feature, .rating {
+      padding: 4px 8px; border: 1px solid var(--border); border-radius: 8px;
+      color: var(--muted); font-size: .78rem;
+    }
+    .features { margin-top: 12px; }
+    .rating-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+    .rating { font-size: .75rem; }
+    .rating.high { color: var(--green); }
+    .rating.mid { color: var(--yellow); }
+    .rating.low { color: var(--red); }
+    .card-bottom { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 14px; }
+    .privacy { color: var(--muted); font-size: .78rem; }
+    .privacy.safe { color: var(--green); }
+    .privacy.check { color: var(--yellow); }
+    .links { justify-content: flex-end; }
+    .store-link {
+      display: inline-flex; align-items: center; min-height: 34px;
+      padding: 5px 9px; border: 1px solid var(--border);
+      border-radius: 8px; text-decoration: none; font-size: .8rem;
+    }
+    .store-link:hover { border-color: var(--accent); background: var(--surface-raised); }
+    .empty, .error {
+      grid-column: 1 / -1; padding: 36px 18px; text-align: center;
+      color: var(--muted); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    }
+    .footnote { padding: 0 0 36px; color: var(--muted); font-size: .82rem; }
+
+    @media (max-width: 760px) {
+      .toolbar { grid-template-columns: 1fr 1fr; }
+      .toolbar input[type="search"] { grid-column: 1 / -1; }
+      .grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 430px) {
+      .wrap { width: min(100% - 22px, 1120px); }
+      .hero { padding-top: 28px; }
+      .filter-panel { padding: 13px; }
+      .card { padding: 14px; }
+      .card-top { display: block; }
+      .category { display: inline-block; margin-top: 9px; }
+      .card-bottom { align-items: flex-start; flex-direction: column; }
+      .links { justify-content: flex-start; }
+      .results-bar { align-items: flex-start; flex-direction: column; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <div class="brand">Jellyfin <span>Clients</span></div>
+      <span class="subtle">Übersicht &amp; Vergleich</span>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <h1>Finde den passenden<br>Jellyfin-Client.</h1>
+      <p>Suche nach Namen oder Funktion und kombiniere Plattformfilter. Wähle zum Beispiel Android und iOS und aktiviere „Alle Plattformen“, um Clients für beide zu finden.</p>
+    </section>
+
+    <section aria-label="Clientfilter">
+      <div class="toolbar">
+        <input id="search" type="search" placeholder="Client oder Funktion suchen …" aria-label="Clients suchen">
+        <select id="target" aria-label="Einsatzbereich">
+          <option value="all">Alle Einsatzbereiche</option>
+          <option value="music">Musik</option>
+          <option value="video">Video</option>
+          <option value="both">Musik &amp; Video</option>
+        </select>
+        <select id="sort" aria-label="Sortierung">
+          <option value="name">Name (A–Z)</option>
+          <option value="usability">Nutzbarkeit</option>
+          <option value="clean">Aufgeräumtheit</option>
+          <option value="features">Funktionsumfang</option>
+        </select>
+      </div>
+
+      <div class="filter-panel">
+        <div class="filter-heading">
+          <h2>Filter</h2>
+          <button class="clear-button" id="reset" type="button">Zurücksetzen</button>
+        </div>
+        <div class="filter-groups">
+          <div>
+            <span class="group-title">Plattformen</span>
+            <div class="chips" id="platforms"></div>
+            <div class="filter-options" style="margin-top: 10px">
+              <label class="checkline">
+                <input id="requireAll" type="checkbox">
+                Alle ausgewählten Plattformen müssen unterstützt werden
+              </label>
+            </div>
+          </div>
+          <div>
+            <span class="group-title">Funktionen</span>
+            <div class="chips" id="features"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="results-bar" aria-live="polite">
+      <p id="count">Lade Client-Daten …</p>
+      <p class="subtle">Bewertungen sind redaktionelle Orientierung.</p>
+    </div>
+    <section class="grid" id="results" aria-label="Jellyfin-Clients"></section>
+    <p class="footnote" id="dataNote"></p>
+  </main>
+
+  <script>
+    "use strict";
+
+    const DATA_URL = "clients.json";
+    const PLATFORM_NAMES = {
+      ios: "Apple (iPhone / iPad)",
+      android: "Android",
+      watchos: "Apple Watch",
+      wearos: "Wear OS",
+      web: "Web",
+      desktop: "Desktop",
+      tv: "TV / Streaming",
+      vr: "VR / XR",
+      cli: "Terminal",
+      auto: "Auto",
+      console: "Konsole"
+    };
+    const FEATURE_NAMES = {
+      music: "Musik",
+      videos: "Filme",
+      series: "Serien",
+      livetv: "Live-TV",
+      seerr: "Seerr",
+      downloads: "Downloads",
+      chromecast: "Chromecast",
+      airplay: "AirPlay",
+      carplay: "CarPlay",
+      android_auto: "Android Auto",
+      lyrics: "Lyrics",
+      playlists: "Playlists"
+    };
+    const STORE_NAMES = {
+      ios: "App Store",
+      android: "Google Play",
+      fdroid: "F-Droid",
+      github: "Projektseite",
+      web: "Webseite"
+    };
+    const LEVELS = { low: 1, mid: 2, high: 3 };
+    const LEVEL_LABELS = { low: "Niedrig", mid: "Mittel", high: "Hoch" };
+
+    const state = {
+      apps: [],
+      selectedPlatforms: new Set(),
+      selectedFeatures: new Set(),
+      requireAll: false,
+      query: "",
+      target: "all",
+      sort: "name"
+    };
+
+    const platformElement = document.getElementById("platforms");
+    const featureElement = document.getElementById("features");
+    const resultsElement = document.getElementById("results");
+
+    function makeChip(label, value, selectedSet, onChange) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "chip";
+      button.textContent = label;
+      button.setAttribute("aria-pressed", String(selectedSet.has(value)));
+      button.addEventListener("click", () => {
+        if (selectedSet.has(value)) selectedSet.delete(value);
+        else selectedSet.add(value);
+        button.setAttribute("aria-pressed", String(selectedSet.has(value)));
+        onChange();
+      });
+      return button;
+    }
+
+    function buildFilters(data) {
+      const platformKeys = Object.keys(data.platforms || PLATFORM_NAMES);
+      platformElement.replaceChildren(
+        ...platformKeys.map(key =>
+          makeChip(data.platforms?.[key] || PLATFORM_NAMES[key] || key, key, state.selectedPlatforms, render)
+        )
+      );
+
+      const featureKeys = Object.keys(data.featureLabels || FEATURE_NAMES);
+      featureElement.replaceChildren(
+        ...featureKeys.map(key =>
+          makeChip(data.featureLabels?.[key] || FEATURE_NAMES[key] || key, key, state.selectedFeatures, render)
+        )
+      );
+    }
+
+    function platformMatches(app) {
+      if (!state.selectedPlatforms.size) return true;
+      const appPlatforms = app.platforms || [];
+      const selected = [...state.selectedPlatforms];
+      return state.requireAll
+        ? selected.every(platform => appPlatforms.includes(platform))
+        : selected.some(platform => appPlatforms.includes(platform));
+    }
+
+    function featureMatches(app) {
+      if (!state.selectedFeatures.size) return true;
+      return [...state.selectedFeatures].every(feature => app.features?.[feature] === true);
+    }
+
+    function targetMatches(app) {
+      if (state.target === "all") return true;
+      if (state.target === "both") return app.targetSystem === "both";
+      return app.targetSystem === state.target || app.targetSystem === "both";
+    }
+
+    function searchMatches(app) {
+      const query = state.query.trim().toLocaleLowerCase("de");
+      if (!query) return true;
+      const searchable = [
+        app.name,
+        app.tagline,
+        app.targetSystem,
+        ...(app.platforms || []).map(key => PLATFORM_NAMES[key] || key),
+        ...Object.entries(app.features || {})
+          .filter(([, enabled]) => enabled)
+          .map(([key]) => FEATURE_NAMES[key] || key)
+      ].join(" ").toLocaleLowerCase("de");
+      return searchable.includes(query);
+    }
+
+    function ratingValue(app, key) {
+      const level = app.ratings?.[key];
+      return LEVELS[level] || 0;
+    }
+
+    function getFilteredApps() {
+      const list = state.apps.filter(app =>
+        platformMatches(app) &&
+        featureMatches(app) &&
+        targetMatches(app) &&
+        searchMatches(app)
+      );
+
+      list.sort((a, b) => {
+        if (state.sort === "name") return a.name.localeCompare(b.name, "de");
+        const key = state.sort;
+        return ratingValue(b, key) - ratingValue(a, key) || a.name.localeCompare(b.name, "de");
+      });
+      return list;
+    }
+
+    function addText(parent, tag, className, text) {
+      const element = document.createElement(tag);
+      if (className) element.className = className;
+      element.textContent = text;
+      parent.appendChild(element);
+      return element;
+    }
+
+    function makeCard(app, featureLabels, privacyLabels) {
+      const card = document.createElement("article");
+      card.className = "card";
+
+      const top = document.createElement("div");
+      top.className = "card-top";
+      const titleArea = document.createElement("div");
+      addText(titleArea, "h2", "", app.name);
+      addText(titleArea, "p", "tagline", app.tagline || "Keine Beschreibung vorhanden.");
+      top.appendChild(titleArea);
+
+      const categoryLabels = { music: "Musik", video: "Video", both: "Musik & Video" };
+      addText(top, "span", "category", categoryLabels[app.targetSystem] || "Client");
+      card.appendChild(top);
+
+      const badges = document.createElement("div");
+      badges.className = "badges";
+      (app.platforms || []).forEach(key => {
+        addText(badges, "span", "badge", PLATFORM_NAMES[key] || key);
+      });
+      card.appendChild(badges);
+
+      const features = document.createElement("div");
+      features.className = "features";
+      Object.entries(app.features || {}).forEach(([key, enabled]) => {
+        if (enabled) addText(features, "span", "feature", featureLabels[key] || FEATURE_NAMES[key] || key);
+      });
+      if (features.childElementCount) card.appendChild(features);
+
+      const ratings = document.createElement("div");
+      ratings.className = "rating-row";
+      [
+        ["usability", "Nutzbarkeit"],
+        ["clean", "Aufgeräumtheit"],
+        ["features", "Umfang"]
+      ].forEach(([key, label]) => {
+        const level = app.ratings?.[key];
+        if (!LEVELS[level]) return;
+        addText(ratings, "span", `rating ${level}`, `${label}: ${LEVEL_LABELS[level]}`);
+      });
+      if (ratings.childElementCount) card.appendChild(ratings);
+
+      const bottom = document.createElement("div");
+      bottom.className = "card-bottom";
+      const privacy = app.privacy || "unknown";
+      const privacyClass = privacy === "safe" ? "safe" : privacy === "check" ? "check" : "";
+      addText(bottom, "span", `privacy ${privacyClass}`, privacyLabels[privacy] || privacyLabels.unknown);
+
+      const links = document.createElement("div");
+      links.className = "links";
+      Object.entries(app.stores || {}).forEach(([key, url]) => {
+        if (typeof url !== "string" || !/^https?:\\/\\//i.test(url)) return;
+        const link = document.createElement("a");
+        link.className = "store-link";
+        link.href = url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = STORE_NAMES[key] || key;
+        link.setAttribute("aria-label", `${app.name}: ${STORE_NAMES[key] || key} öffnen`);
+        links.appendChild(link);
+      });
+      bottom.appendChild(links);
+      card.appendChild(bottom);
+      return card;
+    }
+
+    function render() {
+      if (!state.apps.length) return;
+      const filtered = getFilteredApps();
+      const privacyLabels = {
+        safe: "Projektangabe: Open Source / offiziell",
+        check: "Datenschutz bitte prüfen",
+        unknown: "Datenschutzangabe nicht vorhanden"
+      };
+
+      document.getElementById("count").innerHTML =
+        `<strong>${filtered.length}</strong> von <strong>${state.apps.length}</strong> Clients`;
+
+      if (!filtered.length) {
+        const empty = document.createElement("div");
+        empty.className = "empty";
+        empty.textContent = "Keine Clients passen zu diesen Filtern. Ändere die Suche oder setze Filter zurück.";
+        resultsElement.replaceChildren(empty);
+        return;
+      }
+
+      const fragment = document.createDocumentFragment();
+      filtered.forEach(app => fragment.appendChild(makeCard(app, {}, privacyLabels)));
+      resultsElement.replaceChildren(fragment);
+    }
+
+    document.getElementById("search").addEventListener("input", event => {
+      state.query = event.target.value;
+      render();
+    });
+    document.getElementById("target").addEventListener("change", event => {
+      state.target = event.target.value;
+      render();
+    });
+    document.getElementById("sort").addEventListener("change", event => {
+      state.sort = event.target.value;
+      render();
+    });
+    document.getElementById("requireAll").addEventListener("change", event => {
+      state.requireAll = event.target.checked;
+      render();
+    });
+    document.getElementById("reset").addEventListener("click", () => {
+      state.selectedPlatforms.clear();
+      state.selectedFeatures.clear();
+      state.query = "";
+      state.target = "all";
+      state.sort = "name";
+      state.requireAll = false;
+      document.getElementById("search").value = "";
+      document.getElementById("target").value = "all";
+      document.getElementById("sort").value = "name";
+      document.getElementById("requireAll").checked = false;
+      buildFilters({ platforms: PLATFORM_NAMES, featureLabels: FEATURE_NAMES });
+      render();
+    });
+
+    fetch(DATA_URL)
+      .then(response => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return response.json();
+      })
+      .then(data => {
+        if (!Array.isArray(data.apps)) throw new Error("Die JSON-Datei enthält kein apps-Array.");
+        state.apps = data.apps;
+        buildFilters(data);
+        document.getElementById("dataNote").textContent =
+          (data.notes || []).join(" ");
+        render();
+      })
+      .catch(error => {
+        document.getElementById("count").textContent = "Client-Daten konnten nicht geladen werden.";
+        const message = document.createElement("div");
+        message.className = "error";
+        message.textContent =
+          `Fehler beim Laden von ${DATA_URL}: ${error.message}. Stelle sicher, dass clients.json neben index.html liegt und über einen Webserver geöffnet wird.`;
+        resultsElement.replaceChildren(message);
+      });
+  </script>
+</body>
+</html>
