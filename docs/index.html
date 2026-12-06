@@ -1,0 +1,1016 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Jellyfin Clients – Vergleich</title>
+<style>
+  :root {
+    --bg: #0f0f12; --surface: #1a1a1f; --surface2: #24242b; --border: #2e2e38;
+    --text: #e8e8ed; --text-dim: #9a9aa8; --accent: #FA243C; --accent-dim: rgba(250,36,60,0.15);
+    --green: #30d158; --yellow: #ffd60a; --orange: #ff9f0a; --blue: #0a84ff; --purple: #bf5af2;
+    --radius: 14px; --radius-sm: 10px;
+    --font: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    --header-h: 56px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body { font-family: var(--font); background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased; padding-bottom: 80px; }
+
+  /* ═══ Top Bar ═══ */
+  .top-bar {
+    position: sticky; top: 0; z-index: 50;
+    background: rgba(15,15,18,0.85);
+    backdrop-filter: saturate(180%) blur(20px);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 16px;
+    display: flex; align-items: center; gap: 10px;
+    min-height: var(--header-h);
+  }
+  .top-bar-title {
+    flex: 1; min-width: 0;
+    font-size: 15px; font-weight: 700; letter-spacing: -0.3px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .top-bar-title span { color: var(--accent); }
+  .top-bar-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 9px 14px; border-radius: 10px;
+    background: var(--surface); border: 1px solid var(--border);
+    color: var(--text); font-family: var(--font); font-size: 13px; font-weight: 600;
+    cursor: pointer; -webkit-tap-highlight-color: transparent;
+    transition: border-color 0.15s;
+  }
+  .top-bar-btn:hover { border-color: #3a3a46; }
+  .top-bar-btn .badge-count {
+    background: var(--accent); color: #fff;
+    font-size: 10px; font-weight: 700;
+    padding: 2px 6px; border-radius: 8px; min-width: 18px; text-align: center;
+  }
+  .top-bar-btn.no-badge .badge-count { display: none; }
+  @media (min-width: 900px) {
+    .filter-toggle-btn { display: none; }
+  }
+
+  /* ═══ Hero ═══ */
+  .hero {
+    max-width: 1200px; margin: 0 auto;
+    padding: 18px 16px 6px;
+  }
+  .hero h1 { font-size: 22px; font-weight: 800; letter-spacing: -0.6px; line-height: 1.2; }
+  .hero h1 span { color: var(--accent); }
+  .hero p { margin-top: 4px; font-size: 13px; color: var(--text-dim); line-height: 1.5; }
+
+  /* ═══ Active Filters Strip ═══ */
+  .active-filters {
+    max-width: 1200px; margin: 0 auto;
+    padding: 10px 16px 0;
+    display: flex; gap: 6px; overflow-x: auto;
+    scrollbar-width: none; -ms-overflow-style: none;
+  }
+  .active-filters::-webkit-scrollbar { display: none; }
+  .active-filters:empty { display: none; }
+  .filter-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 6px 10px 6px 12px; border-radius: 18px;
+    background: var(--accent-dim); border: 1px solid var(--accent);
+    color: var(--accent); font-size: 12px; font-weight: 600;
+    white-space: nowrap; -webkit-tap-highlight-color: transparent;
+    cursor: pointer; transition: opacity 0.15s;
+  }
+  .filter-pill:hover { opacity: 0.8; }
+  .filter-pill .remove { font-size: 14px; line-height: 1; opacity: 0.7; }
+
+  /* ═══ Layout ═══ */
+  .layout {
+    max-width: 1200px; margin: 0 auto;
+    padding: 12px 16px;
+    display: grid; grid-template-columns: 1fr; gap: 16px;
+  }
+  @media (min-width: 900px) {
+    .layout { grid-template-columns: 260px 1fr; gap: 28px; }
+    body { padding-bottom: 40px; }
+  }
+
+  /* ═══ Filter Panel ═══ */
+  .filters {
+    position: fixed; inset: 0; z-index: 200;
+    background: var(--bg);
+    transform: translateY(100%);
+    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    overflow-y: auto; -webkit-overflow-scrolling: touch;
+    display: flex; flex-direction: column;
+  }
+  .filters.open { transform: translateY(0); }
+  @media (min-width: 900px) {
+    .filters {
+      position: sticky; top: calc(var(--header-h) + 16px);
+      transform: none !important;
+      background: transparent;
+      max-height: calc(100vh - var(--header-h) - 32px);
+      overflow-y: auto;
+      display: block;
+    }
+    .filters.open { transform: none; }
+  }
+  .filters-header {
+    display: flex; align-items: center; gap: 10px;
+    padding: 14px 16px; border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; background: var(--bg); z-index: 1;
+  }
+  @media (min-width: 900px) { .filters-header { display: none; } }
+  .filters-title { flex: 1; font-size: 17px; font-weight: 700; }
+  .filters-close {
+    width: 34px; height: 34px; border-radius: 50%;
+    background: var(--surface2); border: none;
+    color: var(--text); font-size: 16px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .filters-body { padding: 14px 16px; display: flex; flex-direction: column; gap: 14px; }
+  @media (min-width: 900px) { .filters-body { padding: 0; } }
+  .filters-footer {
+    position: sticky; bottom: 0; background: var(--bg);
+    border-top: 1px solid var(--border);
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+    display: flex; gap: 10px;
+  }
+  @media (min-width: 900px) { .filters-footer { display: none; } }
+  .btn-primary {
+    flex: 1; padding: 12px; border-radius: 12px;
+    background: var(--accent); border: none;
+    color: #fff; font-family: var(--font); font-size: 14px; font-weight: 700;
+    cursor: pointer;
+  }
+  .btn-secondary {
+    flex: 1; padding: 12px; border-radius: 12px;
+    background: var(--surface2); border: 1px solid var(--border);
+    color: var(--text); font-family: var(--font); font-size: 14px; font-weight: 600;
+    cursor: pointer;
+  }
+
+  /* Filter Groups */
+  .filter-group { display: flex; flex-direction: column; gap: 8px; }
+  .filter-group-title {
+    font-size: 11px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.8px; color: var(--text-dim);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .filter-group-title .hint { font-size: 10px; font-weight: 500; color: var(--text-dim); text-transform: none; letter-spacing: 0; }
+  .filter-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    padding: 6px 12px; border-radius: 16px;
+    border: 1.5px solid var(--border); background: transparent;
+    color: var(--text-dim); font-size: 12px; font-weight: 500;
+    font-family: var(--font); cursor: pointer; transition: all 0.15s;
+    white-space: nowrap; -webkit-tap-highlight-color: transparent;
+  }
+  .chip.active { border-color: var(--accent); background: var(--accent); color: #fff; }
+  .chip:hover:not(.active) { border-color: var(--text-dim); color: var(--text); }
+
+  /* Advanced Section (collapsible) */
+  .advanced-section {
+    border-top: 1px solid var(--border);
+    padding-top: 14px;
+    margin-top: 4px;
+  }
+  .advanced-section > summary {
+    list-style: none; cursor: pointer;
+    font-size: 12px; font-weight: 700; color: var(--text-dim);
+    text-transform: uppercase; letter-spacing: 0.6px;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 4px 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .advanced-section > summary::-webkit-details-marker { display: none; }
+  .advanced-section > summary::marker { content: ''; }
+  .advanced-section > summary::after {
+    content: '▾'; font-size: 11px; transition: transform 0.2s;
+  }
+  .advanced-section[open] > summary::after { transform: rotate(180deg); }
+  .advanced-body {
+    display: flex; flex-direction: column; gap: 14px;
+    padding-top: 14px;
+  }
+
+  /* Rating Filter (compact rows) */
+  .rating-filter { display: grid; grid-template-columns: 1fr; gap: 6px; }
+  .rating-filter-row { display: flex; align-items: center; gap: 6px; }
+  .rating-filter-label {
+    font-size: 12px; font-weight: 600; color: var(--text-dim);
+    min-width: 84px; flex-shrink: 0;
+  }
+  .rating-filter-buttons { display: flex; gap: 4px; flex: 1; }
+  .rating-btn {
+    flex: 1; padding: 5px 4px; border-radius: 7px;
+    background: var(--surface); border: 1.5px solid var(--border);
+    color: var(--text-dim); font-size: 11px; font-weight: 600;
+    cursor: pointer; transition: all 0.15s; -webkit-tap-highlight-color: transparent;
+    font-family: var(--font);
+  }
+  .rating-btn.active.high { background: var(--green); border-color: var(--green); color: #000; }
+  .rating-btn.active.mid  { background: var(--yellow); border-color: var(--yellow); color: #000; }
+  .rating-btn.active.low  { background: var(--orange); border-color: var(--orange); color: #000; }
+  .rating-hint {
+    font-size: 10px; color: var(--text-dim); font-style: italic;
+    margin-top: 2px;
+  }
+
+  /* ═══ Main Content ═══ */
+  .main { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .main-header {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; padding: 0 0 4px;
+  }
+  .main-header-count { font-size: 13px; color: var(--text-dim); font-weight: 500; }
+  .main-header-count strong { color: var(--text); }
+  .main-header-sort { display: flex; align-items: center; gap: 6px; }
+  .main-header-sort label {
+    font-size: 11px; font-weight: 600; color: var(--text-dim);
+    text-transform: uppercase; letter-spacing: 0.5px; white-space: nowrap;
+  }
+  .main-header-sort select {
+    padding: 7px 26px 7px 10px; border-radius: 9px;
+    background: var(--surface); border: 1px solid var(--border);
+    color: var(--text); font-family: var(--font); font-size: 12px; font-weight: 600;
+    cursor: pointer; -webkit-appearance: none; appearance: none;
+    background-image: url("data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2210%22%20height%3D%2210%22%20viewBox%3D%220%200%2012%2012%22%3E%3Cpath%20fill%3D%22%239a9aa8%22%20d%3D%22M6%208L2%204h8z%22%2F%3E%3C%2Fsvg%3E");
+    background-repeat: no-repeat; background-position: right 8px center;
+  }
+
+  .apps-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+  @media (min-width: 700px) and (max-width: 899px) {
+    .apps-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (min-width: 1000px) {
+    .apps-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+
+  /* ═══ App Card ═══ */
+  .app-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); overflow: hidden;
+    transition: border-color 0.2s;
+    display: flex; flex-direction: column;
+  }
+  .app-card:hover { border-color: #3a3a46; }
+  .app-main { padding: 14px; display: flex; gap: 12px; }
+  .app-icon {
+    width: 50px; height: 50px; border-radius: 12px; flex-shrink: 0;
+    background: var(--surface2); display: flex; align-items: center; justify-content: center;
+    font-size: 22px; overflow: hidden;
+  }
+  .app-icon img { width: 100%; height: 100%; object-fit: cover; }
+  .app-info { flex: 1; min-width: 0; }
+  .app-name { font-size: 15px; font-weight: 700; letter-spacing: -0.2px; line-height: 1.2; }
+  .app-tagline {
+    font-size: 12px; color: var(--text-dim); line-height: 1.4; margin-top: 3px;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+
+  .app-badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+  .badge {
+    font-size: 9px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.5px; padding: 3px 7px; border-radius: 5px;
+    background: var(--surface2); color: var(--text-dim);
+  }
+  .badge.ios { background: rgba(10,132,255,0.15); color: var(--blue); }
+  .badge.android { background: rgba(48,209,88,0.12); color: var(--green); }
+  .badge.web { background: rgba(191,90,242,0.12); color: var(--purple); }
+  .badge.tv { background: rgba(255,159,10,0.12); color: var(--orange); }
+  .badge.desktop { background: rgba(255,214,10,0.12); color: var(--yellow); }
+  .badge.target-music { background: rgba(250,36,60,0.12); color: var(--accent); }
+  .badge.target-video { background: rgba(10,132,255,0.12); color: var(--blue); }
+  .badge.target-both  { background: rgba(191,90,242,0.12); color: var(--purple); }
+
+  /* Ratings Row */
+  .ratings-row {
+    padding: 0 14px 10px;
+    display: flex; gap: 4px; overflow-x: auto;
+    scrollbar-width: none; -ms-overflow-style: none;
+  }
+  .ratings-row::-webkit-scrollbar { display: none; }
+  .rating-mini {
+    flex: 1; min-width: 48px;
+    display: flex; flex-direction: column; gap: 3px;
+  }
+  .rating-mini-label {
+    font-size: 9px; font-weight: 600; text-transform: uppercase;
+    letter-spacing: 0.3px; color: var(--text-dim);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .rating-mini-bar {
+    height: 4px; border-radius: 2px; background: var(--surface2);
+    overflow: hidden;
+  }
+  .rating-mini-fill { height: 100%; border-radius: 2px; }
+  .rating-mini.high .rating-mini-fill { background: var(--green); }
+  .rating-mini.mid .rating-mini-fill  { background: var(--yellow); }
+  .rating-mini.low .rating-mini-fill  { background: var(--orange); }
+
+  /* Features strip */
+  .features-strip {
+    padding: 0 14px 10px;
+    display: flex; flex-wrap: wrap; gap: 4px;
+  }
+  .feature-icon {
+    font-size: 12px; padding: 3px 6px; border-radius: 5px;
+    background: var(--surface2); line-height: 1;
+  }
+
+  /* Details */
+  .app-details { border-top: 1px solid var(--border); background: var(--surface); }
+  .app-details summary {
+    list-style: none; cursor: pointer; padding: 9px 14px;
+    font-size: 12px; font-weight: 600; color: var(--text-dim);
+    display: flex; align-items: center; gap: 6px; user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .app-details summary::-webkit-details-marker { display: none; }
+  .app-details summary::marker { content: ''; }
+  .app-details summary::after { content: '▾'; margin-left: auto; font-size: 10px; transition: transform 0.2s; }
+  .app-details[open] summary::after { transform: rotate(180deg); }
+  .details-inner { padding: 0 14px 12px; display: flex; flex-direction: column; gap: 10px; }
+  .details-block { display: flex; flex-direction: column; gap: 4px; }
+  .details-label {
+    font-size: 10px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.5px; color: var(--text-dim);
+  }
+  .safety-line { display: flex; gap: 6px; font-size: 12px; line-height: 1.5; }
+  .safety-line.safe { color: var(--green); }
+  .safety-line.caution { color: var(--yellow); }
+  .safety-line .safety-text { flex: 1; color: var(--text-dim); }
+  .safety-line .safety-text strong { color: inherit; font-weight: 700; }
+  .all-features { display: flex; flex-wrap: wrap; gap: 4px; }
+  .all-feature {
+    font-size: 11px; padding: 3px 7px; border-radius: 5px;
+    background: var(--surface2); color: var(--text-dim);
+  }
+  .all-feature.off { opacity: 0.3; }
+
+  /* Store Links */
+  .store-links {
+    display: flex; gap: 6px; flex-wrap: wrap;
+    padding: 10px 14px 14px;
+    border-top: 1px solid var(--border);
+  }
+  .store-btn {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 7px 11px; border-radius: 8px;
+    font-size: 12px; font-weight: 600; font-family: var(--font);
+    text-decoration: none; transition: opacity 0.15s;
+  }
+  .store-btn:hover { opacity: 0.8; }
+  .store-btn.play { background: var(--green); color: #000; }
+  .store-btn.appstore { background: var(--blue); color: #fff; }
+  .store-btn.fdroid, .store-btn.github, .store-btn.web {
+    background: var(--surface2); color: var(--text); border: 1px solid var(--border);
+  }
+
+  /* States */
+  .empty-state, .loading-state, .error-state {
+    text-align: center; padding: 60px 24px; color: var(--text-dim);
+  }
+  .empty-state .icon, .error-state .icon { font-size: 40px; margin-bottom: 10px; }
+  .empty-state p, .error-state p, .loading-state p { font-size: 14px; line-height: 1.5; }
+  .loading-spinner {
+    width: 28px; height: 28px; border: 3px solid var(--border);
+    border-top-color: var(--accent); border-radius: 50%;
+    margin: 0 auto 14px; animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .error-state code {
+    background: var(--surface2); padding: 2px 6px; border-radius: 4px;
+    font-size: 12px; color: var(--accent); word-break: break-all;
+  }
+
+  .hidden { display: none !important; }
+
+  .backdrop {
+    position: fixed; inset: 0; z-index: 150;
+    background: rgba(0,0,0,0.5);
+    opacity: 0; pointer-events: none; transition: opacity 0.3s;
+  }
+  .backdrop.open { opacity: 1; pointer-events: auto; }
+  @media (min-width: 900px) { .backdrop { display: none !important; } }
+</style>
+</head>
+<body>
+
+<div class="top-bar">
+  <div class="top-bar-title">Jellyfin <span>Clients</span></div>
+  <button class="top-bar-btn filter-toggle-btn no-badge" id="filterBtn" onclick="openFilters()">
+    ⚙️ Filter <span class="badge-count" id="filterBadge">0</span>
+  </button>
+</div>
+
+<div class="hero">
+  <h1>Alle Clients im <span>Vergleich</span></h1>
+  <p>Musik, Video, TV und Multi-Media – filterbar und sortierbar.</p>
+</div>
+
+<div class="active-filters" id="activeFilters"></div>
+
+<div class="layout">
+  <div class="backdrop" id="backdrop" onclick="closeFilters()"></div>
+
+  <aside class="filters" id="filters">
+    <div class="filters-header">
+      <div class="filters-title">Filter</div>
+      <button class="filters-close" onclick="closeFilters()">✕</button>
+    </div>
+    <div class="filters-body" id="filterContent"></div>
+    <div class="filters-footer">
+      <button class="btn-secondary" onclick="resetFilters()">Zurücksetzen</button>
+      <button class="btn-primary" onclick="closeFilters()">Fertig</button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="main-header">
+      <div class="main-header-count"><strong id="count">–</strong> Clients</div>
+      <div class="main-header-sort">
+        <label>Sort</label>
+        <select id="sortSelect"></select>
+      </div>
+    </div>
+
+    <div id="app-state">
+      <div class="loading-state">
+        <div class="loading-spinner"></div>
+        <p>Lade Clients…</p>
+      </div>
+    </div>
+
+    <div class="apps-grid hidden" id="apps-grid"></div>
+  </main>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════
+   KONFIGURATION
+   ═══════════════════════════════════════════ */
+const CONFIG = {
+  owner: 'florianthepro',
+  repo: 'jellyfin-media-stack',
+  branch: 'main',
+  path: 'docs'
+};
+
+const urlParams = new URLSearchParams(window.location.search);
+['owner', 'repo', 'branch', 'path'].forEach(k => {
+  if (urlParams.has(k)) CONFIG[k] = urlParams.get(k);
+});
+
+/* ═══════════════════════════════════════════
+   KONSTANTEN
+   ═══════════════════════════════════════════ */
+const PLATFORMS = {
+  ios:     { label: 'iOS',     icon: '🍏', class: 'ios' },
+  android: { label: 'Android', icon: '🤖', class: 'android' },
+  web:     { label: 'Web',     icon: '🌐', class: 'web' },
+  desktop: { label: 'Desktop', icon: '💻', class: 'desktop' },
+  tv:      { label: 'TV',      icon: '📺', class: 'tv' }
+};
+
+const TARGETS = {
+  music: { label: 'Musik', icon: '🎵', class: 'target-music' },
+  video: { label: 'Video', icon: '🎬', class: 'target-video' },
+  both:  { label: 'Beides', icon: '🎭', class: 'target-both' }
+};
+
+const FEATURES = {
+  music:        { icon: '🎵', label: 'Musik' },
+  videos:       { icon: '🎬', label: 'Filme' },
+  series:       { icon: '📺', label: 'Serien' },
+  livetv:       { icon: '📡', label: 'Live TV' },
+  seerr:        { icon: '🔍', label: 'Seerr' },
+  downloads:    { icon: '⬇️', label: 'Downloads' },
+  chromecast:   { icon: '📺', label: 'Chromecast' },
+  airplay:      { icon: '📻', label: 'AirPlay' },
+  carplay:      { icon: '🚗', label: 'CarPlay' },
+  android_auto: { icon: '🚙', label: 'Android Auto' },
+  lyrics:       { icon: '📝', label: 'Lyrics' },
+  karaoke:      { icon: '🎤', label: 'Karaoke' },
+  playlists:    { icon: '📋', label: 'Playlists' }
+};
+
+const FEATURE_HIGHLIGHTS = ['music', 'videos', 'series', 'livetv', 'seerr', 'downloads'];
+
+const RATING_KEYS = [
+  { key: 'features',  label: 'Features' },
+  { key: 'usability', label: 'Usability' },
+  { key: 'clean',     label: 'Clean' },
+  { key: 'apple',     label: 'Apple' },
+  { key: 'spotify',   label: 'Spotify' }
+];
+
+// Ratings die nur für Musik-Clients angezeigt werden
+const MUSIC_ONLY_RATINGS = ['apple', 'spotify'];
+
+const RATING_LEVELS = { high: 100, mid: 66, low: 33 };
+
+const SORTS = [
+  { v: 'name_asc',       l: 'Name (A→Z)' },
+  { v: 'features_desc',  l: 'Funktionen' },
+  { v: 'usability_desc', l: 'Usability' },
+  { v: 'clean_desc',     l: 'Clean' }
+];
+
+/* ═══════════════════════════════════════════
+   STATE
+   ═══════════════════════════════════════════ */
+const state = {
+  platforms: [],
+  targetSystem: 'all',
+  features: [],
+  safety: 'all',
+  ratings: { features: 'all', usability: 'all', clean: 'all', apple: 'all', spotify: 'all' },
+  sort: 'name_asc'
+};
+
+let apps = [];
+
+/* ═══════════════════════════════════════════
+   URL PERSISTENCE
+   ═══════════════════════════════════════════ */
+function loadFromURL() {
+  if (urlParams.has('platforms')) state.platforms = urlParams.get('platforms').split(',').filter(Boolean);
+  if (urlParams.has('target') && urlParams.get('target') !== 'all') state.targetSystem = urlParams.get('target');
+  if (urlParams.has('features')) state.features = urlParams.get('features').split(',').filter(Boolean);
+  if (urlParams.has('safety') && urlParams.get('safety') !== 'all') state.safety = urlParams.get('safety');
+  RATING_KEYS.forEach(r => {
+    if (urlParams.has('r_' + r.key) && urlParams.get('r_' + r.key) !== 'all') state.ratings[r.key] = urlParams.get('r_' + r.key);
+  });
+  if (urlParams.has('sort')) state.sort = urlParams.get('sort');
+}
+
+function saveToURL() {
+  const p = new URLSearchParams();
+  if (state.platforms.length) p.set('platforms', state.platforms.join(','));
+  if (state.targetSystem !== 'all') p.set('target', state.targetSystem);
+  if (state.features.length) p.set('features', state.features.join(','));
+  if (state.safety !== 'all') p.set('safety', state.safety);
+  RATING_KEYS.forEach(r => { if (state.ratings[r.key] !== 'all') p.set('r_' + r.key, state.ratings[r.key]); });
+  if (state.sort !== 'name_asc') p.set('sort', state.sort);
+  if (CONFIG.owner !== 'DEIN-USERNAME') p.set('owner', CONFIG.owner);
+  if (CONFIG.repo !== 'DEIN-REPO') p.set('repo', CONFIG.repo);
+  if (CONFIG.branch !== 'main') p.set('branch', CONFIG.branch);
+  if (CONFIG.path !== 'data') p.set('path', CONFIG.path);
+  history.replaceState(null, '', p.toString() ? '?' + p.toString() : window.location.pathname);
+}
+
+/* ═══════════════════════════════════════════
+   HILFSFUNKTION: Musik-relevant?
+   ═══════════════════════════════════════════ */
+function isMusicContext() {
+  return state.targetSystem === 'all' || state.targetSystem === 'music';
+}
+function isMusicClient(app) {
+  return app.targetSystem === 'music';
+}
+
+/* ═══════════════════════════════════════════
+   FILTER PANEL
+   ═══════════════════════════════════════════ */
+function renderFilters() {
+  const container = document.getElementById('filterContent');
+  container.innerHTML = '';
+
+  // ── Quick: Plattform (multi, OR) ──
+  container.appendChild(buildChipGroup(
+    'Plattform', 'mind. 1 unterstützt',
+    Object.entries(PLATFORMS).map(([k, p]) => ({ v: k, l: `${p.icon} ${p.label}` })),
+    state.platforms,
+    (v, active) => {
+      if (active) { if (!state.platforms.includes(v)) state.platforms.push(v); }
+      else { state.platforms = state.platforms.filter(x => x !== v); }
+    },
+    true
+  ));
+
+  // ── Quick: Zielsystem (single) ──
+  container.appendChild(buildChipGroup(
+    'Zielsystem', null,
+    [{ v: 'all', l: 'Alle' }, ...Object.entries(TARGETS).map(([k, t]) => ({ v: k, l: `${t.icon} ${t.label}` }))],
+    [state.targetSystem],
+    (v, active) => {
+      if (!active) return;
+      state.targetSystem = v;
+      // Apple/Spotify-Filter zurücksetzen, wenn Video gewählt
+      if (v === 'video') {
+        state.ratings.apple = 'all';
+        state.ratings.spotify = 'all';
+        // UI neu rendern, damit die Chips verschwinden
+        setTimeout(renderFilters, 0);
+      }
+    },
+    false
+  ));
+
+  // ── Advanced Section (collapsible) ──
+  const adv = document.createElement('details');
+  adv.className = 'advanced-section';
+  // Auto-open wenn Advanced-Filter aktiv sind
+  const hasAdvancedActive =
+    state.features.length > 0 ||
+    state.safety !== 'all' ||
+    RATING_KEYS.some(r => state.ratings[r.key] !== 'all');
+  if (hasAdvancedActive) adv.open = true;
+
+  const advSummary = document.createElement('summary');
+  advSummary.textContent = 'Erweiterte Filter';
+  adv.appendChild(advSummary);
+
+  const advBody = document.createElement('div');
+  advBody.className = 'advanced-body';
+
+  // Features
+  advBody.appendChild(buildChipGroup(
+    'Funktionen', 'alle gewählten',
+    Object.entries(FEATURES).map(([k, f]) => ({ v: k, l: `${f.icon} ${f.label}` })),
+    state.features,
+    (v, active) => {
+      if (active) { if (!state.features.includes(v)) state.features.push(v); }
+      else { state.features = state.features.filter(x => x !== v); }
+    },
+    true
+  ));
+
+  // Safety
+  advBody.appendChild(buildChipGroup(
+    'Sicherheit', null,
+    [{ v: 'all', l: 'Alle' }, { v: 'safe', l: '✅ Sicher' }, { v: 'caution', l: '⚠️ Vorsicht' }],
+    [state.safety],
+    (v, active) => { if (active) state.safety = v; },
+    false
+  ));
+
+  // Ratings
+  const ratingGroup = document.createElement('div');
+  ratingGroup.className = 'filter-group';
+  const rTitle = document.createElement('div');
+  rTitle.className = 'filter-group-title';
+  rTitle.textContent = 'Bewertungen';
+  ratingGroup.appendChild(rTitle);
+
+  const rFilter = document.createElement('div');
+  rFilter.className = 'rating-filter';
+
+  RATING_KEYS.forEach(r => {
+    // Apple/Spotify nur im Musik-Kontext anzeigen
+    if (MUSIC_ONLY_RATINGS.includes(r.key) && !isMusicContext()) return;
+
+    const row = document.createElement('div');
+    row.className = 'rating-filter-row';
+
+    const lbl = document.createElement('div');
+    lbl.className = 'rating-filter-label';
+    lbl.textContent = r.label;
+    row.appendChild(lbl);
+
+    const btns = document.createElement('div');
+    btns.className = 'rating-filter-buttons';
+
+    ['all', 'high', 'mid', 'low'].forEach(level => {
+      const btn = document.createElement('button');
+      btn.className = 'rating-btn' + (level !== 'all' ? ' ' + level : '');
+      btn.textContent = level === 'all' ? 'Alle' : level === 'high' ? 'H' : level === 'mid' ? 'M' : 'N';
+      if (state.ratings[r.key] === level) btn.classList.add('active');
+      btn.onclick = () => {
+        state.ratings[r.key] = level;
+        btns.querySelectorAll('.rating-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        saveToURL(); updateFilterBadge(); renderActiveFilters(); applyFilters();
+      };
+      btns.appendChild(btn);
+    });
+    row.appendChild(btns);
+    rFilter.appendChild(row);
+  });
+
+  ratingGroup.appendChild(rFilter);
+  advBody.appendChild(ratingGroup);
+
+  adv.appendChild(advBody);
+  container.appendChild(adv);
+}
+
+function buildChipGroup(label, hint, options, activeValues, onChange, multi) {
+  const group = document.createElement('div');
+  group.className = 'filter-group';
+
+  const title = document.createElement('div');
+  title.className = 'filter-group-title';
+  title.innerHTML = `<span>${label}</span>${hint ? `<span class="hint">${hint}</span>` : ''}`;
+  group.appendChild(title);
+
+  const chips = document.createElement('div');
+  chips.className = 'filter-chips';
+
+  options.forEach(opt => {
+    const btn = document.createElement('button');
+    btn.className = 'chip' + (activeValues.includes(opt.v) ? ' active' : '');
+    btn.textContent = opt.l;
+    btn.dataset.value = opt.v;
+    btn.onclick = () => {
+      const wasActive = btn.classList.contains('active');
+      if (multi) {
+        btn.classList.toggle('active');
+        onChange(opt.v, !wasActive);
+      } else {
+        chips.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+        btn.classList.add('active');
+        onChange(opt.v, true);
+      }
+      saveToURL(); updateFilterBadge(); renderActiveFilters(); applyFilters();
+    };
+    chips.appendChild(btn);
+  });
+  group.appendChild(chips);
+  return group;
+}
+
+/* ═══════════════════════════════════════════
+   ACTIVE FILTERS STRIP
+   ═══════════════════════════════════════════ */
+function renderActiveFilters() {
+  const container = document.getElementById('activeFilters');
+  container.innerHTML = '';
+  const pills = [];
+
+  state.platforms.forEach(p => {
+    pills.push({ label: PLATFORMS[p].icon + ' ' + PLATFORMS[p].label, remove: () => {
+      state.platforms = state.platforms.filter(x => x !== p);
+    }});
+  });
+  if (state.targetSystem !== 'all') {
+    pills.push({ label: TARGETS[state.targetSystem].icon + ' ' + TARGETS[state.targetSystem].label, remove: () => {
+      state.targetSystem = 'all';
+    }});
+  }
+  state.features.forEach(f => {
+    pills.push({ label: FEATURES[f].icon + ' ' + FEATURES[f].label, remove: () => {
+      state.features = state.features.filter(x => x !== f);
+    }});
+  });
+  if (state.safety !== 'all') {
+    pills.push({ label: state.safety === 'safe' ? '✅ Sicher' : '⚠️ Vorsicht', remove: () => {
+      state.safety = 'all';
+    }});
+  }
+  RATING_KEYS.forEach(r => {
+    const v = state.ratings[r.key];
+    if (v !== 'all') {
+      const levelLabel = v === 'high' ? 'Hoch' : v === 'mid' ? 'Mittel' : 'Niedrig';
+      pills.push({ label: `${r.label}: ${levelLabel}`, remove: () => {
+        state.ratings[r.key] = 'all';
+      }});
+    }
+  });
+
+  pills.forEach(p => {
+    const el = document.createElement('button');
+    el.className = 'filter-pill';
+    el.innerHTML = `<span>${p.label}</span><span class="remove">✕</span>`;
+    el.onclick = () => {
+      p.remove();
+      saveToURL(); updateFilterBadge(); renderFilters(); renderActiveFilters(); applyFilters();
+    };
+    container.appendChild(el);
+  });
+}
+
+function updateFilterBadge() {
+  const active = [
+    state.platforms.length,
+    state.targetSystem !== 'all' ? 1 : 0,
+    state.features.length,
+    state.safety !== 'all' ? 1 : 0,
+    ...Object.values(state.ratings).filter(v => v !== 'all').map(() => 1)
+  ].reduce((a, b) => a + b, 0);
+
+  const btn = document.getElementById('filterBtn');
+  const badge = document.getElementById('filterBadge');
+  badge.textContent = active;
+  btn.classList.toggle('no-badge', active === 0);
+}
+
+function openFilters() {
+  document.getElementById('filters').classList.add('open');
+  document.getElementById('backdrop').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+function closeFilters() {
+  document.getElementById('filters').classList.remove('open');
+  document.getElementById('backdrop').classList.remove('open');
+  document.body.style.overflow = '';
+}
+
+/* ═══════════════════════════════════════════
+   SORT DROPDOWN
+   ═══════════════════════════════════════════ */
+function renderSortOptions() {
+  const sel = document.getElementById('sortSelect');
+  sel.innerHTML = '';
+  SORTS.forEach(s => {
+    const opt = document.createElement('option');
+    opt.value = s.v;
+    opt.textContent = s.l;
+    sel.appendChild(opt);
+  });
+  sel.value = state.sort;
+  sel.onchange = () => {
+    state.sort = sel.value;
+    saveToURL();
+    applyFilters();
+  };
+}
+
+/* ═══════════════════════════════════════════
+   ICON RESOLUTION
+   ═══════════════════════════════════════════ */
+const iconCache = {};
+async function resolveIcon(app) {
+  if (app.iconUrl) return app.iconUrl;
+  if (iconCache[app.id]) return iconCache[app.id];
+  if (app.platforms && app.platforms.includes('ios')) {
+    try {
+      const res = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(app.name)}&entity=software&limit=1`);
+      const data = await res.json();
+      const art = data.results?.[0]?.artworkUrl100;
+      if (art) {
+        const hi = art.replace('100x100bb', '200x200bb').replace('100x100', '200x200');
+        iconCache[app.id] = hi;
+        return hi;
+      }
+    } catch (e) {}
+  }
+  return null;
+}
+
+/* ═══════════════════════════════════════════
+   RENDER APPS
+   ═══════════════════════════════════════════ */
+async function renderApps() {
+  const grid = document.getElementById('apps-grid');
+  grid.innerHTML = '';
+
+  for (const app of apps) {
+    const card = document.createElement('div');
+    card.className = 'app-card';
+    card.dataset.id = app.id;
+
+    const main = document.createElement('div');
+    main.className = 'app-main';
+
+    const iconDiv = document.createElement('div');
+    iconDiv.className = 'app-icon';
+    iconDiv.textContent = app.iconFallback || '📦';
+    main.appendChild(iconDiv);
+    resolveIcon(app).then(url => {
+      if (url) {
+        iconDiv.innerHTML = '';
+        const img = document.createElement('img');
+        img.src = url;
+        img.alt = app.name;
+        img.onerror = () => { iconDiv.textContent = app.iconFallback || '📦'; };
+        iconDiv.appendChild(img);
+      }
+    });
+
+    const info = document.createElement('div');
+    info.className = 'app-info';
+
+    const name = document.createElement('div');
+    name.className = 'app-name';
+    name.textContent = app.name;
+    info.appendChild(name);
+
+    const tag = document.createElement('div');
+    tag.className = 'app-tagline';
+    tag.textContent = app.tagline || '';
+    info.appendChild(tag);
+
+    const badges = document.createElement('div');
+    badges.className = 'app-badges';
+    (app.platforms || []).forEach(p => {
+      const pl = PLATFORMS[p];
+      if (!pl) return;
+      const b = document.createElement('span');
+      b.className = 'badge ' + pl.class;
+      b.textContent = pl.label;
+      badges.appendChild(b);
+    });
+    if (app.targetSystem && TARGETS[app.targetSystem]) {
+      const t = TARGETS[app.targetSystem];
+      const b = document.createElement('span');
+      b.className = 'badge ' + t.class;
+      b.textContent = t.label;
+      badges.appendChild(b);
+    }
+    info.appendChild(badges);
+    main.appendChild(info);
+    card.appendChild(main);
+
+    // Ratings – Apple/Spotify nur für Musik-Clients
+    const musicClient = isMusicClient(app);
+    if (app.ratings) {
+      const row = document.createElement('div');
+      row.className = 'ratings-row';
+      RATING_KEYS.forEach(r => {
+        if (MUSIC_ONLY_RATINGS.includes(r.key) && !musicClient) return;
+        const val = app.ratings[r.key];
+        if (!val) return;
+        const mini = document.createElement('div');
+        mini.className = 'rating-mini ' + val;
+        const lbl = document.createElement('div');
+        lbl.className = 'rating-mini-label';
+        lbl.textContent = r.label;
+        const bar = document.createElement('div');
+        bar.className = 'rating-mini-bar';
+        const fill = document.createElement('div');
+        fill.className = 'rating-mini-fill';
+        fill.style.width = RATING_LEVELS[val] + '%';
+        bar.appendChild(fill);
+        mini.append(lbl, bar);
+        row.appendChild(mini);
+      });
+      if (row.children.length > 0) card.appendChild(row);
+    }
+
+    // Features strip (nur Highlights)
+    const feats = app.features || {};
+    const activeHighlights = FEATURE_HIGHLIGHTS.filter(k => feats[k]);
+    if (activeHighlights.length > 0) {
+      const strip = document.createElement('div');
+      strip.className = 'features-strip';
+      activeHighlights.forEach(k => {
+        const f = FEATURES[k];
+        if (!f) return;
+        const el = document.createElement('span');
+        el.className = 'feature-icon';
+        el.textContent = f.icon;
+        el.title = f.label;
+        strip.appendChild(el);
+      });
+      card.appendChild(strip);
+    }
+
+    // Details
+    const details = document.createElement('details');
+    details.className = 'app-details';
+    const summary = document.createElement('summary');
+    summary.textContent = 'Sicherheit & alle Funktionen';
+    details.appendChild(summary);
+
+    const inner = document.createElement('div');
+    inner.className = 'details-inner';
+
+    if (app.safety) {
+      const block = document.createElement('div');
+      block.className = 'details-block';
+      const lbl = document.createElement('div');
+      lbl.className = 'details-label';
+      lbl.textContent = 'Sicherheit';
+      const line = document.createElement('div');
+      line.className = 'safety-line ' + app.safety;
+      line.innerHTML = `<span>${app.safety === 'safe' ? '🔒' : '⚠️'}</span><span class="safety-text"><strong>${app.safety === 'safe' ? 'Sicher. ' : 'Vorsicht. '}</strong>${app.safetyNote || ''}</span>`;
+      block.append(lbl, line);
+      inner.appendChild(block);
+    }
+
+    const allFeats = Object.entries(feats);
+    if (allFeats.length > 0) {
+      const block = document.createElement('div');
+      block.className = 'details-block';
+      const lbl = document.createElement('div');
+      lbl.className = 'details-label';
+      lbl.textContent = 'Alle Funktionen';
+      const wrap = document.createElement('div');
+      wrap.className = 'all-features';
+      allFeats.forEach(([k, v]) => {
+        const f = FEATURES[k];
+        if (!f) return;
+        const chip = document.createElement('span');
+        chip.className = 'all-feature' + (v ? '' : ' off');
+        chip.textContent = `${v ? '✓' : '✗'} ${f.icon} ${f.label}`;
+        wrap.appendChild(chip);
+      });
+      block.append(lbl, wrap);
+      inner.appendChild(block);
+    }
+
+    details.appendChild(inner);
+    card.appendChild(details);
+
+    // Store Links
+    if (app.stores) {
+      const links = document.createElement('div');
+      links.className = 'store-links';
+      const storeMap = {
+        ios:     { class: 'appstore', label: '🍏 App Store' },
+        android: { class: 'play',     label: '▶ Play' },
+        fdroid:  { class: 'fdroid',   label: '📦 F-Droid' },
+        github:  { class: 'github',   label: '🐙 GitHub' },
+        web:     { class: 'web',      label:
