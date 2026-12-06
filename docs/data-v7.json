@@ -1,0 +1,131 @@
+{
+  "apps": [
+    {
+      "id": "jellyfin-roku",
+      "name": "Jellyfin for Roku",
+      "tagline": "Der offizielle Roku-Client – Musikwiedergabe (einzeln, Album, Instant Mix), Songtexte, Trickplay und Untertitel-Download direkt auf dem Roku.",
+      "iconFallback": "📺",
+      "iconUrl": "https://github.com/jellyfin.png",
+      "platforms": ["tv"],
+      "targetSystem": "both",
+      "features": {
+        "music": true, "videos": true, "series": true, "livetv": true,
+        "seerr": false, "downloads": false, "chromecast": false, "airplay": false,
+        "carplay": false, "android_auto": false, "lyrics": true, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "mid", "usability": "high", "clean": "mid", "apple": "low", "spotify": "low" },
+      "safety": "safe",
+      "safetyNote": "Offizieller Jellyfin-Client. Open Source, keine Datensammlung, keine Werbung.",
+      "stores": {
+        "web": "https://channelstore.roku.com/details/c617f4902629cc0bd1e1411db1775cf3/jellyfin"
+      }
+    },
+    {
+      "id": "moonfin-smart-tv",
+      "name": "Moonfin (Smart-TV)",
+      "tagline": "Premium-Client für Samsung Tizen, LG webOS, Fire TV und Xbox – mit Musik-Player, der beim Browsen weiterläuft, Songtexten aus .lrc/LyricFind und Hardware-akzelerierter Wiedergabe.",
+      "iconFallback": "🌙",
+      "iconUrl": "https://github.com/Moonfin-Client.png",
+      "platforms": ["tv"],
+      "targetSystem": "both",
+      "features": {
+        "music": true, "videos": true, "series": true, "livetv": true,
+        "seerr": true, "downloads": false, "chromecast": false, "airplay": false,
+        "carplay": false, "android_auto": false, "lyrics": true, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "high", "usability": "high", "clean": "high", "apple": "mid", "spotify": "low" },
+      "safety": "caution",
+      "safetyNote": "Drittanbieter-App. Kein direktes Tracking bekannt, aber In-App-Käufe/Premium-Optionen möglich – Datenschutzerklärung vor Nutzung prüfen.",
+      "stores": {
+        "github": "https://github.com/Moonfin-Client/Smart-TV"
+      }
+    },
+    {
+      "id": "litefin",
+      "name": "Litefin",
+      "tagline": "Hochperformanter Open-Source-Client für Smart-TVs (Tizen, webOS, Android TV, Fire TV) und Desktop – mit synchronisierten Songtexten, Seerr-Integration, Live TV und Multi-Engine-Playback.",
+      "iconFallback": "🪶",
+      "iconUrl": "https://github.com/MoazSalem.png",
+      "platforms": ["tv", "desktop"],
+      "targetSystem": "both",
+      "features": {
+        "music": true, "videos": true, "series": true, "livetv": true,
+        "seerr": true, "downloads": false, "chromecast": false, "airplay": false,
+        "carplay": false, "android_auto": false, "lyrics": true, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "high", "usability": "high", "clean": "high", "apple": "mid", "spotify": "low" },
+      "safety": "safe",
+      "safetyNote": "Open Source, keine Analytics, kein Tracking. Selbst hostbar; Erweiterungen über optionales Server-Plugin.",
+      "stores": {
+        "web": "https://repo.webosbrew.org/apps/org.litefin.app/",
+        "github": "https://github.com/MoazSalem/litefin"
+      }
+    },
+    {
+      "id": "breezyfin",
+      "name": "Breezyfin",
+      "tagline": "Open-Source-Client speziell für LG webOS – TV-first Navigation, konfigurierbare Themes und Wiedergabe, die sich an die TV-Hardware anpasst (Direct Play/Stream/Transcode).",
+      "iconFallback": "💨",
+      "iconUrl": "https://github.com/botagas.png",
+      "platforms": ["tv"],
+      "targetSystem": "both",
+      "features": {
+        "music": true, "videos": true, "series": true, "livetv": false,
+        "seerr": false, "downloads": false, "chromecast": false, "airplay": false,
+        "carplay": false, "android_auto": false, "lyrics": false, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "mid", "usability": "high", "clean": "mid", "apple": "low", "spotify": "low" },
+      "safety": "safe",
+      "safetyNote": "Open Source, speziell für webOS entwickelt. Keine bekannte Datensammlung.",
+      "stores": {
+        "github": "https://github.com/botagas/Breezyfin"
+      }
+    },
+    {
+      "id": "infuse",
+      "name": "Infuse",
+      "tagline": "Nativer Apple-Client für iOS, iPadOS, tvOS und macOS – mit direkter Jellyfin-Anbindung, breiter Codec-Unterstützung und Music-Playback (Musik ist jedoch nicht der Primärfokus).",
+      "iconFallback": "🍎",
+      "iconUrl": "https://github.com/firecore.png",
+      "platforms": ["ios", "tv", "desktop"],
+      "targetSystem": "both",
+      "features": {
+        "music": true, "videos": true, "series": true, "livetv": false,
+        "seerr": false, "downloads": true, "chromecast": false, "airplay": true,
+        "carplay": false, "android_auto": false, "lyrics": false, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "high", "usability": "high", "clean": "high", "apple": "high", "spotify": "low" },
+      "safety": "caution",
+      "safetyNote": "Kostenloser Basis-Download mit optionalem Pro-Abo. Proprietär; Datenschutzangaben im App Store prüfen (Diagnosedaten möglich).",
+      "stores": {
+        "ios": "https://apps.apple.com/app/infuse-7/id1136220934"
+      }
+    },
+    {
+      "id": "jellycon-kodi",
+      "name": "JellyCon (Kodi-Add-on)",
+      "tagline": "Leichtgewichtiges offizielles Kodi-Add-on, das Jellyfin-Medien direkt in Kodi durchsucht und abspielt – inklusive Musikbibliotheken, Live TV und Multi-User-Support.",
+      "iconFallback": "🟠",
+      "iconUrl": "https://github.com/jellyfin.png",
+      "platforms": ["desktop", "tv", "web"],
+      "targetSystem": "both",
+      "features": {
+        "music": true, "videos": true, "series": true, "livetv": true,
+        "seerr": false, "downloads": true, "chromecast": false, "airplay": false,
+        "carplay": false, "android_auto": false, "lyrics": false, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "mid", "usability": "mid", "clean": "mid", "apple": "low", "spotify": "low" },
+      "safety": "safe",
+      "safetyNote": "Offizielles Jellyfin-Add-on, Open Source (GPLv2), keine Datensammlung.",
+      "stores": {
+        "github": "https://github.com/jellyfin/jellycon"
+      }
+    }
+  ]
+}
