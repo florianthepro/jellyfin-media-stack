@@ -1,0 +1,189 @@
+{
+  "apps": [
+    {
+      "id": "musicfin",
+      "name": "Musicfin",
+      "tagline": "Nativer iOS-Musikplayer mit einer Oberfläche, die sich wie Apple Music anfühlt – für iPhone und iPad.",
+      "iconFallback": "🎼",
+      "platforms": ["ios"],
+      "targetSystem": "music",
+      "features": {
+        "music": true, "videos": false, "series": false, "livetv": false,
+        "seerr": false, "downloads": false, "chromecast": false, "airplay": false,
+        "carplay": false, "android_auto": false, "lyrics": false, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "mid", "usability": "high", "clean": "high", "apple": "high", "spotify": "low" },
+      "safety": "caution",
+      "safetyNote": "Laut App Store: „Daten werden nicht erfasst“ – aber keine unabhängige Bestätigung. Kostenlos, keine Werbung.",
+      "stores": {
+        "ios": "https://apps.apple.com/app/musicfin/id6475691778"
+      }
+    },
+    {
+      "id": "jellybox",
+      "name": "JellyBox Player",
+      "tagline": "Plattformübergreifender Musikclient für Jellyfin, Emby und Navidrome – mit CarPlay, Android Auto und synchronisierten Lyrics.",
+      "iconFallback": "📦",
+      "iconUrl": "https://github.com/ProdigyTech-Group.png",
+      "platforms": ["ios", "android", "desktop"],
+      "targetSystem": "music",
+      "features": {
+        "music": true, "videos": false, "series": false, "livetv": false,
+        "seerr": false, "downloads": true, "chromecast": false, "airplay": true,
+        "carplay": true, "android_auto": true, "lyrics": true, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "mid", "usability": "mid", "clean": "mid", "apple": "low", "spotify": "mid" },
+      "safety": "safe",
+      "safetyNote": "Open Source, „keine Werbung, kein Tracking“ laut Entwickler. Store-Angaben bestätigen keine Datensammlung.",
+      "stores": {
+        "ios": "https://apps.apple.com/app/jellybox-player/id6469732117",
+        "android": "https://play.google.com/store/apps/details?id=com.prodigytech.jellybox"
+      }
+    },
+    {
+      "id": "shuttle-music",
+      "name": "Shuttle Music Player",
+      "tagline": "Moderner Android-Player für lokale Musik und Streaming von Jellyfin, Plex oder Emby – mit Tag-Editor, Chromecast und Lyrics.",
+      "iconFallback": "🚀",
+      "platforms": ["android"],
+      "targetSystem": "music",
+      "features": {
+        "music": true, "videos": false, "series": false, "livetv": false,
+        "seerr": false, "downloads": true, "chromecast": true, "airplay": false,
+        "carplay": false, "android_auto": false, "lyrics": true, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "mid", "usability": "high", "clean": "mid", "apple": "low", "spotify": "mid" },
+      "safety": "safe",
+      "safetyNote": "Open Source, werbefrei, kein Account-Zwang. Laut Play Store keine bekannte Datensammlung.",
+      "stores": {
+        "android": "https://play.google.com/store/apps/details?id=com.simplecityapps.shuttle"
+      }
+    },
+    {
+      "id": "jellystream",
+      "name": "JellyStream",
+      "tagline": "Nativer iOS-Musikplayer mit Gapless Playback, synchronisierten Lyrics, CarPlay und Offline-Downloads.",
+      "iconFallback": "🎵",
+      "platforms": ["ios"],
+      "targetSystem": "music",
+      "features": {
+        "music": true, "videos": false, "series": false, "livetv": false,
+        "seerr": false, "downloads": true, "chromecast": false, "airplay": false,
+        "carplay": true, "android_auto": false, "lyrics": true, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "mid", "usability": "high", "clean": "mid", "apple": "mid", "spotify": "low" },
+      "safety": "safe",
+      "safetyNote": "Laut App Store: „Daten werden nicht erfasst“ – kostenlos, keine Werbung.",
+      "stores": {
+        "ios": "https://apps.apple.com/app/jellystream/id6475534216"
+      }
+    },
+    {
+      "id": "reeltone",
+      "name": "Reeltone",
+      "tagline": "iPhone- und iPad-Musikplayer mit Retro-Kassetten-Look, Hintergrundwiedergabe, AirPlay und synchronisierten Lyrics.",
+      "iconFallback": "📼",
+      "platforms": ["ios"],
+      "targetSystem": "music",
+      "features": {
+        "music": true, "videos": false, "series": false, "livetv": false,
+        "seerr": false, "downloads": true, "chromecast": false, "airplay": true,
+        "carplay": false, "android_auto": false, "lyrics": true, "karaoke": false,
+        "playlists": false
+      },
+      "ratings": { "features": "mid", "usability": "high", "clean": "mid", "apple": "low", "spotify": "low" },
+      "safety": "safe",
+      "safetyNote": "Laut App Store: „Der Entwickler erhebt keine Daten“ – keine Datensammlung.",
+      "stores": {
+        "ios": "https://apps.apple.com/app/reeltone-music-for-jellyfin/id6479582291"
+      }
+    },
+    {
+      "id": "evermusic",
+      "name": "Evermusic",
+      "tagline": "Cloud- und Offline-Musikplayer für iPhone, iPad und Mac – verbindet sich mit Jellyfin, Plex, Subsonic, Navidrome, Emby und mehr.",
+      "iconFallback": "☁️",
+      "platforms": ["ios", "desktop"],
+      "targetSystem": "music",
+      "features": {
+        "music": true, "videos": false, "series": false, "livetv": false,
+        "seerr": false, "downloads": true, "chromecast": false, "airplay": true,
+        "carplay": false, "android_auto": false, "lyrics": true, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "high", "usability": "high", "clean": "mid", "apple": "low", "spotify": "low" },
+      "safety": "caution",
+      "safetyNote": "Kostenlos mit In-App-Käufen (Premium). Verbindet sich mit vielen Server-Typen – Datenschutzangaben im App Store prüfen.",
+      "stores": {
+        "ios": "https://apps.apple.com/app/evermusic-cloud-music-player/id886108625"
+      }
+    },
+    {
+      "id": "jellyflix",
+      "name": "Jellyflix",
+      "tagline": "Open-Source-Web-Client für Jellyfin – modern, schnell und mit Musikwiedergabe im Browser.",
+      "iconFallback": "🎬",
+      "platforms": ["web"],
+      "targetSystem": "both",
+      "features": {
+        "music": true, "videos": true, "series": true, "livetv": false,
+        "seerr": false, "downloads": false, "chromecast": false, "airplay": false,
+        "carplay": false, "android_auto": false, "lyrics": false, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "mid", "usability": "mid", "clean": "mid", "apple": "low", "spotify": "low" },
+      "safety": "safe",
+      "safetyNote": "Open Source, keine bekannte Datensammlung.",
+      "stores": {
+        "web": "https://jellyflix.kiejon.com/",
+        "github": "https://github.com/jellyflix-app/jellyflix"
+      }
+    },
+    {
+      "id": "cinetry",
+      "name": "Cinetry",
+      "tagline": "Multimedia-Client für Jellyfin, Emby, IPTV, WebDAV, Alist und mehr – verfügbar für Android, iOS, Windows, macOS, Linux und TV.",
+      "iconFallback": "📽️",
+      "platforms": ["ios", "android", "desktop", "tv"],
+      "targetSystem": "both",
+      "features": {
+        "music": true, "videos": true, "series": true, "livetv": true,
+        "seerr": false, "downloads": true, "chromecast": false, "airplay": false,
+        "carplay": false, "android_auto": false, "lyrics": false, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "high", "usability": "mid", "clean": "mid", "apple": "low", "spotify": "low" },
+      "safety": "caution",
+      "safetyNote": "Laut Store: „sammelt, speichert oder überträgt keine persönlichen Daten“ – aber Multi-Server-Client mit unklarer Datenhaltung bei Drittanbieter-Integrationen.",
+      "stores": {
+        "ios": "https://apps.apple.com/app/cinetry/id6475691778",
+        "android": "https://play.google.com/store/apps/details?id=com.cinetry.app"
+      }
+    },
+    {
+      "id": "pelagica",
+      "name": "Pelagica",
+      "tagline": "Moderner, Open-Source-Web-Client für Jellyfin – mit Fokus auf Musikwiedergabe, sauberer Oberfläche und Docker-Support.",
+      "iconFallback": "🌊",
+      "platforms": ["web"],
+      "targetSystem": "both",
+      "features": {
+        "music": true, "videos": true, "series": true, "livetv": false,
+        "seerr": false, "downloads": false, "chromecast": false, "airplay": false,
+        "carplay": false, "android_auto": false, "lyrics": false, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "mid", "usability": "mid", "clean": "high", "apple": "low", "spotify": "low" },
+      "safety": "safe",
+      "safetyNote": "Open Source, selbst hostbar (Docker), keine bekannte Datensammlung.",
+      "stores": {
+        "web": "https://demo.pelagica.app/",
+        "github": "https://github.com/PelagicaApp/pelagica"
+      }
+    }
+  ]
+}
