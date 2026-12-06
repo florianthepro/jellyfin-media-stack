@@ -1,0 +1,218 @@
+{
+  "apps": [
+    {
+      "id": "feishin",
+      "name": "Feishin",
+      "tagline": "Der beliebteste Desktop-Musikplayer für Jellyfin – modernes Interface, MPV-Backend, Smart Playlists und Spotify-ähnliches Feeling.",
+      "iconFallback": "🪶",
+      "iconUrl": "https://github.com/jeffvli.png",
+      "platforms": ["desktop", "web"],
+      "targetSystem": "music",
+      "features": {
+        "music": true, "videos": false, "series": false, "livetv": false,
+        "seerr": false, "downloads": true, "chromecast": false, "airplay": false,
+        "carplay": false, "android_auto": false, "lyrics": true, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "high", "usability": "mid", "clean": "mid", "apple": "low", "spotify": "high" },
+      "safety": "caution",
+      "safetyNote": "Open Source, aber standardmäßig werden anonyme Analytics über eine selbst gehostete Umami-Instanz erfasst (opt-out in den Einstellungen möglich).",
+      "stores": {
+        "github": "https://github.com/jeffvli/feishin/releases"
+      }
+    },
+    {
+      "id": "supersonic",
+      "name": "Supersonic",
+      "tagline": "Leichtgewichtiger, nativer Desktop-Client für Subsonic und Jellyfin – schnell, mit Gapless-Playback und 15-Band-Equalizer.",
+      "iconFallback": "🎸",
+      "iconUrl": "https://github.com/dweymouth.png",
+      "platforms": ["desktop"],
+      "targetSystem": "music",
+      "features": {
+        "music": true, "videos": false, "series": false, "livetv": false,
+        "seerr": false, "downloads": true, "chromecast": false, "airplay": false,
+        "carplay": false, "android_auto": false, "lyrics": true, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "mid", "usability": "high", "clean": "high", "apple": "low", "spotify": "low" },
+      "safety": "safe",
+      "safetyNote": "Open Source (GPL-3.0), keine bekannte Datensammlung. Läuft komplett lokal.",
+      "stores": {
+        "github": "https://github.com/dweymouth/supersonic/releases",
+        "fdroid": "https://flathub.org/apps/io.github.dweymouth.supersonic"
+      }
+    },
+    {
+      "id": "jellyfin-media-player",
+      "name": "Jellyfin Media Player",
+      "tagline": "Der offizielle Desktop-Client von Jellyfin – nutzt jellyfin-web mit eingebettetem MPV für Musik, Filme, Serien und Live TV.",
+      "iconFallback": "🖥️",
+      "iconUrl": "https://github.com/jellyfin.png",
+      "platforms": ["desktop"],
+      "targetSystem": "both",
+      "features": {
+        "music": true, "videos": true, "series": true, "livetv": true,
+        "seerr": false, "downloads": true, "chromecast": true, "airplay": false,
+        "carplay": false, "android_auto": false, "lyrics": false, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "high", "usability": "mid", "clean": "low", "apple": "low", "spotify": "low" },
+      "safety": "safe",
+      "safetyNote": "Offizieller Jellyfin-Client, Open Source, keine Datensammlung.",
+      "stores": {
+        "github": "https://github.com/jellyfin/jellyfin-media-player/releases"
+      }
+    },
+    {
+      "id": "jellyfin-web",
+      "name": "Jellyfin Web",
+      "tagline": "Die offizielle Weboberfläche – läuft in jedem Browser, kann Musik, Video und Live TV, erfordert keinen Install.",
+      "iconFallback": "🌐",
+      "iconUrl": "https://github.com/jellyfin.png",
+      "platforms": ["web"],
+      "targetSystem": "both",
+      "features": {
+        "music": true, "videos": true, "series": true, "livetv": true,
+        "seerr": false, "downloads": true, "chromecast": true, "airplay": false,
+        "carplay": false, "android_auto": false, "lyrics": false, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "high", "usability": "mid", "clean": "low", "apple": "low", "spotify": "low" },
+      "safety": "safe",
+      "safetyNote": "Offizieller Jellyfin-Client, Open Source, keine Datensammlung.",
+      "stores": {
+        "web": "https://jellyfin.org/downloads/web/"
+      }
+    },
+    {
+      "id": "gelly",
+      "name": "Gelly",
+      "tagline": "Nativer, leichtgewichtiger Musikplayer für Linux (GTK/Rust) – mit Jellyfin- und Subsonic-Support, Lyrics und ReplayGain.",
+      "iconFallback": "🍇",
+      "iconUrl": "https://github.com/Fingel.png",
+      "platforms": ["desktop"],
+      "targetSystem": "music",
+      "features": {
+        "music": true, "videos": false, "series": false, "livetv": false,
+        "seerr": false, "downloads": true, "chromecast": false, "airplay": false,
+        "carplay": false, "android_auto": false, "lyrics": true, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "mid", "usability": "high", "clean": "high", "apple": "low", "spotify": "low" },
+      "safety": "safe",
+      "safetyNote": "Open Source (GPL-3.0-or-later), keine bekannte Datensammlung. Läuft lokal.",
+      "stores": {
+        "fdroid": "https://flathub.org/apps/io.m51.Gelly",
+        "github": "https://github.com/Fingel/gelly"
+      }
+    },
+    {
+      "id": "jellytoast",
+      "name": "Jellytoast",
+      "tagline": "Bit-perfekter Desktop-Player für Jellyfin und Navidrome – mit Casting (Chromecast/AirPlay 2/Sonos/DLNA), Offline-Modus und Lyrics.",
+      "iconFallback": "🍞",
+      "iconUrl": "https://github.com/wolfgangwarehaus.png",
+      "platforms": ["desktop"],
+      "targetSystem": "music",
+      "features": {
+        "music": true, "videos": false, "series": false, "livetv": false,
+        "seerr": false, "downloads": true, "chromecast": true, "airplay": true,
+        "carplay": false, "android_auto": false, "lyrics": true, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "high", "usability": "mid", "clean": "mid", "apple": "low", "spotify": "mid" },
+      "safety": "safe",
+      "safetyNote": "Open Source, keine Analytics, kein Tracking. „Talks to your servers and nothing else.“",
+      "stores": {
+        "github": "https://github.com/wolfgangwarehaus/jellytoast/releases"
+      }
+    },
+    {
+      "id": "discophile",
+      "name": "Discophile",
+      "tagline": "Desktop- und Web-Player, der deine Musik wie eine Plattensammlung präsentiert – mit synchronisierten Lyrics, 10-Band-EQ und Musik-Assistent.",
+      "iconFallback": "💿",
+      "iconUrl": "https://github.com/debba.png",
+      "platforms": ["desktop", "web"],
+      "targetSystem": "music",
+      "features": {
+        "music": true, "videos": false, "series": false, "livetv": false,
+        "seerr": false, "downloads": true, "chromecast": false, "airplay": false,
+        "carplay": false, "android_auto": false, "lyrics": true, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "high", "usability": "mid", "clean": "mid", "apple": "low", "spotify": "mid" },
+      "safety": "safe",
+      "safetyNote": "Open Source, keine Analytik, kein Tracking. „No account, backend or analytics“ – optionaler Discophile-Connect-Account.",
+      "stores": {
+        "github": "https://github.com/debba/discophile/releases",
+        "web": "https://discophile.app"
+      }
+    },
+    {
+      "id": "jelly-music-app",
+      "name": "Jelly Music App (JMA)",
+      "tagline": "Leichtgewichtige, elegante Web-App nur für Musik – mit synchronisierten Lyrics, Offline-Sync und Docker-Support.",
+      "iconFallback": "🎵",
+      "iconUrl": "https://github.com/Stannnnn.png",
+      "platforms": ["web", "desktop"],
+      "targetSystem": "music",
+      "features": {
+        "music": true, "videos": false, "series": false, "livetv": false,
+        "seerr": false, "downloads": true, "chromecast": false, "airplay": false,
+        "carplay": false, "android_auto": false, "lyrics": true, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "mid", "usability": "high", "clean": "high", "apple": "low", "spotify": "low" },
+      "safety": "safe",
+      "safetyNote": "Open Source, keine bekannte Datensammlung. Kann selbst per Docker gehostet werden.",
+      "stores": {
+        "github": "https://github.com/Stannnnn/jelly-app/releases",
+        "web": "https://stannnnn.github.io/jelly-app/login?demo=1"
+      }
+    },
+    {
+      "id": "fathom",
+      "name": "Fathom",
+      "tagline": "Moderner Desktop-Client für Jellyfin (Linux/Windows) – Musik, Filme, Serien, Live TV und optional YouTube/Seerr, alles über MPV.",
+      "iconFallback": "📐",
+      "iconUrl": "https://github.com/TraceApps.png",
+      "platforms": ["desktop"],
+      "targetSystem": "both",
+      "features": {
+        "music": true, "videos": true, "series": true, "livetv": true,
+        "seerr": true, "downloads": true, "chromecast": false, "airplay": false,
+        "carplay": false, "android_auto": false, "lyrics": false, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "high", "usability": "mid", "clean": "mid", "apple": "low", "spotify": "low" },
+      "safety": "caution",
+      "safetyNote": "Open Source, aber keine detaillierte Datenschutzerklärung auf GitHub. Beta-Status (erste öffentliche Release v0.9.0).",
+      "stores": {
+        "github": "https://github.com/TraceApps/fathom/releases"
+      }
+    },
+    {
+      "id": "jellyfin-vue",
+      "name": "Jellyfin Vue",
+      "tagline": "Experimenteller, moderner Web-Client (Vue.js) für Jellyfin – mit Fokus auf Musikwiedergabe und moderner UI.",
+      "iconFallback": "💚",
+      "iconUrl": "https://github.com/jellyfin.png",
+      "platforms": ["web"],
+      "targetSystem": "both",
+      "features": {
+        "music": true, "videos": true, "series": true, "livetv": false,
+        "seerr": false, "downloads": false, "chromecast": false, "airplay": false,
+        "carplay": false, "android_auto": false, "lyrics": false, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "mid", "usability": "mid", "clean": "mid", "apple": "low", "spotify": "low" },
+      "safety": "safe",
+      "safetyNote": "Offizielles Jellyfin-Projekt (Beta), Open Source, keine Datensammlung.",
+      "stores": {
+        "github": "https://github.com/jellyfin/jellyfin-vue"
+      }
+    }
+  ]
+}
