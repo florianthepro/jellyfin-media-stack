@@ -1,0 +1,190 @@
+{
+  "apps": [
+    {
+      "id": "hotaru",
+      "name": "Hotaru",
+      "tagline": "Open-Source-Jellyfin-App für Meta Quest 3 und 3S – Bibliothek im Fenster durchsuchen, Videos abspielen und jederzeit in ein immersives Kino mit bis zu 12 Metern Leinwand wechseln.",
+      "iconFallback": "🔥",
+      "platforms": ["android"],
+      "targetSystem": "both",
+      "features": {
+        "music": true, "videos": true, "series": true, "livetv": false,
+        "seerr": false, "downloads": false, "chromecast": false, "airplay": false,
+        "carplay": false, "android_auto": false, "lyrics": false, "karaoke": false,
+        "playlists": false
+      },
+      "ratings": { "features": "mid", "usability": "high", "clean": "mid", "apple": "low", "spotify": "low" },
+      "safety": "safe",
+      "safetyNote": "Unabhängiges Open-Source-Projekt (nicht mit Jellyfin oder Meta verbunden). Keine bekannte Datensammlung; Verbindung nur zum eigenen Server.",
+      "stores": {
+        "web": "https://www.meta.com/experiences/hotaru/1500675923122825/"
+      }
+    },
+    {
+      "id": "hayafin",
+      "name": "Hayafin",
+      "tagline": "Moderne Jellyfin-Weboberfläche für den Salon – als PWA installierbar, mit VR-Kinomodus (WebXR) auf Meta Quest 3 und vollständiger Fernbedienungssteuerung.",
+      "iconFallback": "🌿",
+      "platforms": ["web"],
+      "targetSystem": "both",
+      "features": {
+        "music": true, "videos": true, "series": true, "livetv": false,
+        "seerr": false, "downloads": false, "chromecast": false, "airplay": false,
+        "carplay": false, "android_auto": false, "lyrics": false, "karaoke": false,
+        "playlists": false
+      },
+      "ratings": { "features": "mid", "usability": "high", "clean": "mid", "apple": "low", "spotify": "low" },
+      "safety": "caution",
+      "safetyNote": "Open-Source-Projekt, aber keine detaillierte Datenschutzerklärung öffentlich dokumentiert. Als PWA/WebXR im Browser beschränkt.",
+      "stores": {
+        "web": "https://forgejo.ekaii.fr/interface/-/tree/main"
+      }
+    },
+    {
+      "id": "jellyfin-tui",
+      "name": "jellyfin-tui",
+      "tagline": "Moderner Musik-Streaming-Client für das Terminal – von CMUS inspiriert, mit sixel-Covern, Lyrics, Offline-Modus, Last.fm-Scrobbling und Spotify-ähnlicher Doppel-Queue.",
+      "iconFallback": "⌨️",
+      "iconUrl": "https://github.com/dhonus.png",
+      "platforms": ["desktop"],
+      "targetSystem": "music",
+      "features": {
+        "music": true, "videos": false, "series": false, "livetv": false,
+        "seerr": false, "downloads": true, "chromecast": false, "airplay": false,
+        "carplay": false, "android_auto": false, "lyrics": true, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "high", "usability": "mid", "clean": "high", "apple": "low", "spotify": "mid" },
+      "safety": "safe",
+      "safetyNote": "Open Source (GPL-3.0), keine Analytics, kein Tracking. Läuft vollständig lokal im Terminal.",
+      "stores": {
+        "github": "https://github.com/dhonus/jellyfin-tui/releases"
+      }
+    },
+    {
+      "id": "jtui",
+      "name": "jtui",
+      "tagline": "Schnelle, Go-basierte Terminal-Oberfläche zum Durchsuchen und Abspielen der gesamten Jellyfin-Bibliothek – mit Offline-Downloads, Quick-Connect und Vim-Tastennavigation.",
+      "iconFallback": "💻",
+      "iconUrl": "https://github.com/Banh-Canh.png",
+      "platforms": ["desktop"],
+      "targetSystem": "both",
+      "features": {
+        "music": true, "videos": true, "series": true, "livetv": false,
+        "seerr": false, "downloads": true, "chromecast": false, "airplay": false,
+        "carplay": false, "android_auto": false, "lyrics": false, "karaoke": false,
+        "playlists": false
+      },
+      "ratings": { "features": "mid", "usability": "mid", "clean": "high", "apple": "low", "spotify": "low" },
+      "safety": "safe",
+      "safetyNote": "Open Source (Go), keine bekannte Datensammlung. Benötigt mpv für die Wiedergabe.",
+      "stores": {
+        "github": "https://github.com/Banh-Canh/jtui/releases"
+      }
+    },
+    {
+      "id": "jelly-cli",
+      "name": "jelly (AzureHound)",
+      "tagline": "Einfaches Kommandozeilen-Tool zum Erkunden und Streamen der Jellyfin-Mediathek – mit fzf-Integration, Fortschritts-Tracking und Cover-Vorschauen im Terminal.",
+      "iconFallback": "🪼",
+      "iconUrl": "https://github.com/AzureHound.png",
+      "platforms": ["desktop"],
+      "targetSystem": "both",
+      "features": {
+        "music": true, "videos": true, "series": true, "livetv": false,
+        "seerr": false, "downloads": false, "chromecast": false, "airplay": false,
+        "carplay": false, "android_auto": false, "lyrics": false, "karaoke": false,
+        "playlists": false
+      },
+      "ratings": { "features": "low", "usability": "low", "clean": "high", "apple": "low", "spotify": "low" },
+      "safety": "safe",
+      "safetyNote": "Open Source, keine bekannte Datensammlung. Erfordert manuelle Konfiguration eines API-Keys.",
+      "stores": {
+        "github": "https://github.com/AzureHound/jelly"
+      }
+    },
+    {
+      "id": "dashtune",
+      "name": "DashTune",
+      "tagline": "Inoffizieller Jellyfin-Musikplayer speziell für Android Automotive OS – für Streaming und Offline-Hören direkt im Auto-Infotainment, mit Bitraten-Kontrolle.",
+      "iconFallback": "🚗",
+      "platforms": ["android"],
+      "targetSystem": "music",
+      "features": {
+        "music": true, "videos": false, "series": false, "livetv": false,
+        "seerr": false, "downloads": true, "chromecast": false, "airplay": false,
+        "carplay": false, "android_auto": false, "lyrics": false, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "mid", "usability": "high", "clean": "high", "apple": "low", "spotify": "low" },
+      "safety": "caution",
+      "safetyNote": "Inoffizieller Drittanbieter-Client, nicht mit Jellyfin verbunden. Keine detaillierte Datenschutzerklärung öffentlich; im Play Store als „keine Werbung“ gelistet.",
+      "stores": {
+        "android": "https://play.google.com/store/apps/details?id=com.chamika.dashtune"
+      }
+    },
+    {
+      "id": "shark-marmalade",
+      "name": "Shark Marmalade",
+      "tagline": "Drittanbieter-Musikclient für Jellyfin, der speziell für Android Automotive OS (AAOS) entwickelt wurde – für Volvo- und Polestar-Modelle mit integriertem Google-System.",
+      "iconFallback": "🦈",
+      "iconUrl": "https://github.com/bendardenne.png",
+      "platforms": ["android"],
+      "targetSystem": "music",
+      "features": {
+        "music": true, "videos": false, "series": false, "livetv": false,
+        "seerr": false, "downloads": false, "chromecast": false, "airplay": false,
+        "carplay": false, "android_auto": false, "lyrics": false, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "low", "usability": "mid", "clean": "mid", "apple": "low", "spotify": "low" },
+      "safety": "caution",
+      "safetyNote": "Open Source, aber für die interne Testphase konzipiert. Keine detaillierte Datenschutzerklärung; Installation erfordert Entwicklerzugang.",
+      "stores": {
+        "github": "https://github.com/bendardenne/sharkmarmalade"
+      }
+    },
+    {
+      "id": "lumora",
+      "name": "Lumora",
+      "tagline": "Kostenloser Open-Source-Player, der IPTV und Jellyfin auf dem Android-Auto-Bildschirm vereint – mit EPG, Favoriten, Fortschritts-Sync und automatischer Qualitätsauswahl.",
+      "iconFallback": "📺",
+      "iconUrl": "https://github.com/LumoraPlayer.png",
+      "platforms": ["android", "tv"],
+      "targetSystem": "both",
+      "features": {
+        "music": true, "videos": true, "series": true, "livetv": true,
+        "seerr": false, "downloads": false, "chromecast": false, "airplay": false,
+        "carplay": false, "android_auto": true, "lyrics": false, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "high", "usability": "mid", "clean": "mid", "apple": "low", "spotify": "low" },
+      "safety": "caution",
+      "safetyNote": "Open Source, aber nicht von Google zertifiziert (erfordert „Unbekannte Quellen“ in Android Auto). Installation auf eigene Verantwortung; keine Analytics bekannt.",
+      "stores": {
+        "github": "https://github.com/LumoraPlayer/Lumora"
+      }
+    },
+    {
+      "id": "wiifin",
+      "name": "WiiFin",
+      "tagline": "Experimenteller Homebrew-Jellyfin-Client für die Nintendo Wii – mit Wiimote-Steuerung, Musikwiedergabe, Quick-Connect und HTTPS, auf echter Hardware oder im Dolphin-Emulator.",
+      "iconFallback": "🎮",
+      "iconUrl": "https://github.com/fabienmillet.png",
+      "platforms": ["tv"],
+      "targetSystem": "both",
+      "features": {
+        "music": true, "videos": true, "series": true, "livetv": false,
+        "seerr": false, "downloads": false, "chromecast": false, "airplay": false,
+        "carplay": false, "android_auto": false, "lyrics": false, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "low", "usability": "mid", "clean": "mid", "apple": "low", "spotify": "low" },
+      "safety": "safe",
+      "safetyNote": "Open Source (Experimental), keine bekannte Datensammlung. Erfordert Homebrew auf der Wii; Videos werden serverseitig transkodiert (kein Direct Play).",
+      "stores": {
+        "github": "https://github.com/fabienmillet/WiiFin"
+      }
+    }
+  ]
+}
