@@ -1,0 +1,86 @@
+{
+  "apps": [
+    {
+      "id": "claudio",
+      "name": "CLAUDIO",
+      "tagline": "Datenschutzfreundlicher iOS-Audioplayer für Musik, Hörbücher und Podcasts – Jellyfin als First-Class-Quelle, CarPlay, DSP, Equalizer und Offline-Caching.",
+      "iconFallback": "🎧",
+      "platforms": ["ios"],
+      "targetSystem": "music",
+      "features": {
+        "music": true, "videos": false, "series": false, "livetv": false,
+        "seerr": false, "downloads": true, "chromecast": false, "airplay": true,
+        "carplay": true, "android_auto": false, "lyrics": false, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "high", "usability": "high", "clean": "high", "apple": "mid", "spotify": "low" },
+      "safety": "safe",
+      "safetyNote": "Kein Konto, keine Werbung, kein Tracking. Jellyfin-Integration bleibt laut Entwickler dauerhaft kostenlos; kostenpflichtige Erweiterungen betreffen nur andere Funktionen.",
+      "stores": {
+        "ios": "https://apps.apple.com/app/claudio-music-audiobooks/id6760961153"
+      }
+    },
+    {
+      "id": "jellykids",
+      "name": "JellyKids",
+      "tagline": "Kinderfreundlicher Jellyfin-Client für iPad, iPhone und Mac – kindersichere Altersfilter, dedizierter Musik-Player, Offline-Modus und optionale Eltern-Kontrolle.",
+      "iconFallback": "🧸",
+      "platforms": ["ios"],
+      "targetSystem": "both",
+      "features": {
+        "music": true, "videos": true, "series": true, "livetv": false,
+        "seerr": false, "downloads": true, "chromecast": false, "airplay": true,
+        "carplay": false, "android_auto": false, "lyrics": false, "karaoke": false,
+        "playlists": false
+      },
+      "ratings": { "features": "mid", "usability": "high", "clean": "mid", "apple": "mid", "spotify": "low" },
+      "safety": "safe",
+      "safetyNote": "Laut App Store: „Data Not Collected“ – keine Datensammlung. Kostenloser Basis-Download, optionale Pro-Funktionen per In-App-Kauf.",
+      "stores": {
+        "ios": "https://apps.apple.com/app/jellykids/id6756038036"
+      }
+    },
+    {
+      "id": "sailfin",
+      "name": "Sailfin",
+      "tagline": "Jellyfin-Client für Sailfish OS – mit spezialisierten Musikseiten für Künstler, Alben und Playlists, Remote-Control anderer Geräte und anpassbarer Startbibliothek.",
+      "iconFallback": "⛵",
+      "iconUrl": "https://github.com/heartfin.png",
+      "platforms": ["desktop"],
+      "targetSystem": "both",
+      "features": {
+        "music": true, "videos": true, "series": true, "livetv": false,
+        "seerr": false, "downloads": false, "chromecast": false, "airplay": false,
+        "carplay": false, "android_auto": false, "lyrics": false, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "mid", "usability": "mid", "clean": "mid", "apple": "low", "spotify": "low" },
+      "safety": "safe",
+      "safetyNote": "Open Source (LGPL-2.1-or-later), Community-Projekt, keine bekannte Datensammlung.",
+      "stores": {
+        "web": "https://sailfishos-chum.github.io/apps/harbour-sailfin/"
+      }
+    },
+    {
+      "id": "jellyfin-mpv-shim",
+      "name": "Jellyfin MPV Shim",
+      "tagline": "Offizieller MPV-basierter Desktop-Client mit Musik-Support, SyncPlay, Offline-Sync, Live TV und Casting – ohne Webview, mit HDR- und Tone-Mapping-Unterstützung.",
+      "iconFallback": "🖥️",
+      "iconUrl": "https://github.com/jellyfin.png",
+      "platforms": ["desktop"],
+      "targetSystem": "both",
+      "features": {
+        "music": true, "videos": true, "series": true, "livetv": true,
+        "seerr": false, "downloads": true, "chromecast": true, "airplay": false,
+        "carplay": false, "android_auto": false, "lyrics": false, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "mid", "usability": "mid", "clean": "low", "apple": "low", "spotify": "low" },
+      "safety": "safe",
+      "safetyNote": "Offizielles Jellyfin-Projekt, Open Source, keine Datensammlung.",
+      "stores": {
+        "github": "https://github.com/jellyfin/jellyfin-mpv-shim/releases"
+      }
+    }
+  ]
+}
