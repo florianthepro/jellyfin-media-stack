@@ -1,0 +1,65 @@
+{
+  "apps": [
+    {
+      "id": "finwatch",
+      "name": "Finwatch",
+      "tagline": "Open-Source-Jellyfin-Client speziell für Wear OS – spielt Medien direkt auf der Uhr ab (kein Remote), mit Fokus auf direkte Wiedergabe und geringe Transcoding-Last.",
+      "iconFallback": "⌚",
+      "iconUrl": "https://github.com/Phat-shot.png",
+      "platforms": ["android"],
+      "targetSystem": "both",
+      "features": {
+        "music": true, "videos": true, "series": true, "livetv": false,
+        "seerr": false, "downloads": false, "chromecast": false, "airplay": false,
+        "carplay": false, "android_auto": false, "lyrics": false, "karaoke": false,
+        "playlists": false
+      },
+      "ratings": { "features": "low", "usability": "mid", "clean": "high", "apple": "low", "spotify": "low" },
+      "safety": "safe",
+      "safetyNote": "Open Source (GitHub), keine bekannte Datensammlung oder Analytics. Benötigt Wear OS 3 oder höher.",
+      "stores": {
+        "github": "https://github.com/Phat-shot/finwatch"
+      }
+    },
+    {
+      "id": "jellywatch-wear",
+      "name": "JellyWatch (Wear OS)",
+      "tagline": "Leichtgewichtiger, nativer Jellyfin-Client für moderne Wear-OS-Uhren – eigenständige Wiedergabe auf dem Handgelenk, keine Fernbedienung.",
+      "iconFallback": "⌚",
+      "platforms": ["android"],
+      "targetSystem": "both",
+      "features": {
+        "music": true, "videos": true, "series": true, "livetv": false,
+        "seerr": false, "downloads": false, "chromecast": false, "airplay": false,
+        "carplay": false, "android_auto": false, "lyrics": false, "karaoke": false,
+        "playlists": false
+      },
+      "ratings": { "features": "low", "usability": "high", "clean": "high", "apple": "low", "spotify": "low" },
+      "safety": "caution",
+      "safetyNote": "Laut Google Play „may share personal info“ mit Dritten; die Privacy.md im GitHub-Repo behauptet das Gegenteil (keine Analytics/Tracking). Widersprüchliche Angaben – vor Nutzung prüfen.",
+      "stores": {
+        "android": "https://play.google.com/store/apps/details?id=com.jellywatch.client"
+      }
+    },
+    {
+      "id": "jellytv-watchos",
+      "name": "JellyTV (watchOS)",
+      "tagline": "Moderner Jellyfin-Client für Apple-Geräte mit watchOS-Companion – Kernwiedergabe kostenlos, erweiterte Funktionen optional per JellyTV+.",
+      "iconFallback": "📺",
+      "platforms": ["ios"],
+      "targetSystem": "both",
+      "features": {
+        "music": true, "videos": true, "series": true, "livetv": true,
+        "seerr": true, "downloads": true, "chromecast": false, "airplay": false,
+        "carplay": false, "android_auto": false, "lyrics": false, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "mid", "usability": "high", "clean": "high", "apple": "mid", "spotify": "low" },
+      "safety": "caution",
+      "safetyNote": "Kostenloser Download, aber In-App-Käufe (JellyTV+) für Admin-Tools, Trakt/AniList und Homescreen-Anpassung. Datenschutzangaben im App Store prüfen.",
+      "stores": {
+        "ios": "https://apps.apple.com/app/jellytv/id6752357290"
+      }
+    }
+  ]
+}
