@@ -1,0 +1,129 @@
+{
+  "apps": [
+    {
+      "id": "jellyplay",
+      "name": "JellyPlay",
+      "tagline": "Nativer Multi-Plattform-Client (Kotlin/Compose) für Android TV & Fire TV – mit synchronisierten Lyrics, 10-Band-Equalizer, Gapless Playback und drei umschaltbaren Video-Engines (ExoPlayer, libmpv, LibVLC).",
+      "iconFallback": "🎮",
+      "iconUrl": "https://github.com/raulshma.png",
+      "platforms": ["android", "tv"],
+      "targetSystem": "both",
+      "features": {
+        "music": true, "videos": true, "series": true, "livetv": true,
+        "seerr": true, "downloads": true, "chromecast": true, "airplay": false,
+        "carplay": false, "android_auto": false, "lyrics": true, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "high", "usability": "mid", "clean": "mid", "apple": "low", "spotify": "mid" },
+      "safety": "safe",
+      "safetyNote": "Open Source, „no accounts, no tracking“. Selbst gehostet, keine Datenweitergabe.",
+      "stores": {
+        "github": "https://github.com/raulshma/jellyplay/releases"
+      }
+    },
+    {
+      "id": "wholphin",
+      "name": "Wholphin",
+      "tagline": "Open-Source-Android-TV-Client mit Plex-inspirierter Oberfläche – unterstützt Musik, Filme, Serien, Fotos und Live TV.",
+      "iconFallback": "📺",
+      "iconUrl": "https://github.com/damontecres.png",
+      "platforms": ["tv", "android"],
+      "targetSystem": "both",
+      "features": {
+        "music": true, "videos": true, "series": true, "livetv": true,
+        "seerr": false, "downloads": false, "chromecast": false, "airplay": false,
+        "carplay": false, "android_auto": false, "lyrics": false, "karaoke": false,
+        "playlists": false
+      },
+      "ratings": { "features": "mid", "usability": "high", "clean": "high", "apple": "low", "spotify": "low" },
+      "safety": "safe",
+      "safetyNote": "Open Source, keine Werbung, kein Tracking. Für Android TV und Fire TV optimiert.",
+      "stores": {
+        "android": "https://play.google.com/store/apps/details?id=com.damontecres.wholphin",
+        "github": "https://github.com/damontecres/Wholphin/releases"
+      }
+    },
+    {
+      "id": "jellyfin-androidtv",
+      "name": "Jellyfin for Android TV",
+      "tagline": "Der offizielle Android-TV-Client – Filme, Serien, Musik und Live TV auf dem großen Bildschirm.",
+      "iconFallback": "📺",
+      "iconUrl": "https://github.com/jellyfin.png",
+      "platforms": ["tv", "android"],
+      "targetSystem": "both",
+      "features": {
+        "music": true, "videos": true, "series": true, "livetv": true,
+        "seerr": false, "downloads": false, "chromecast": false, "airplay": false,
+        "carplay": false, "android_auto": false, "lyrics": false, "karaoke": false,
+        "playlists": false
+      },
+      "ratings": { "features": "mid", "usability": "high", "clean": "mid", "apple": "low", "spotify": "low" },
+      "safety": "safe",
+      "safetyNote": "Offizieller Jellyfin-Client, Open Source, keine Datensammlung.",
+      "stores": {
+        "android": "https://play.google.com/store/apps/details?id=org.jellyfin.androidtv",
+        "github": "https://github.com/jellyfin/jellyfin-androidtv/releases"
+      }
+    },
+    {
+      "id": "jellywatch",
+      "name": "JellyWatch",
+      "tagline": "Dedizierter TV-Player für Android TV, Google TV und Fire TV – mit Musikbibliothek (Alben, Künstler, Playlists), Mini-Player und 10-Band-Equalizer.",
+      "iconFallback": "⌚",
+      "platforms": ["tv", "android"],
+      "targetSystem": "both",
+      "features": {
+        "music": true, "videos": true, "series": true, "livetv": true,
+        "seerr": true, "downloads": false, "chromecast": false, "airplay": false,
+        "carplay": false, "android_auto": true, "lyrics": false, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "high", "usability": "high", "clean": "mid", "apple": "low", "spotify": "mid" },
+      "safety": "caution",
+      "safetyNote": "Drittanbieter-App mit In-App-Käufen (Premium). Keine detaillierte Datenschutzerklärung öffentlich einsehbar.",
+      "stores": {
+        "android": "https://play.google.com/store/apps/details?id=com.jellywatch.tv"
+      }
+    },
+    {
+      "id": "liquidfin",
+      "name": "LiquidFin",
+      "tagline": "Nativer, eleganter Client für Apple TV, iPhone, iPad und Mac – mit dediziertem Musikmodus, Hörbuch-Support, Offline-Downloads und Jellyseerr-Integration.",
+      "iconFallback": "💧",
+      "platforms": ["tv", "ios", "desktop"],
+      "targetSystem": "both",
+      "features": {
+        "music": true, "videos": true, "series": true, "livetv": true,
+        "seerr": true, "downloads": true, "chromecast": false, "airplay": true,
+        "carplay": false, "android_auto": false, "lyrics": false, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "high", "usability": "high", "clean": "high", "apple": "high", "spotify": "low" },
+      "safety": "caution",
+      "safetyNote": "Kostenloser Download mit optionalen Premium-Features (In-App-Kauf). Datenschutzangaben im App Store prüfen.",
+      "stores": {
+        "ios": "https://apps.apple.com/app/liquidfin/id6755673532"
+      }
+    },
+    {
+      "id": "navifin",
+      "name": "NaviFin",
+      "tagline": "Nativer Client für Apple TV, Mac, iPad und iPhone – Video steht im Vordergrund, App spielt ab, was deine Mediathek enthält.",
+      "iconFallback": "🧭",
+      "platforms": ["tv", "ios", "desktop"],
+      "targetSystem": "both",
+      "features": {
+        "music": true, "videos": true, "series": true, "livetv": false,
+        "seerr": false, "downloads": false, "chromecast": false, "airplay": false,
+        "carplay": false, "android_auto": false, "lyrics": false, "karaoke": false,
+        "playlists": false
+      },
+      "ratings": { "features": "mid", "usability": "high", "clean": "high", "apple": "high", "spotify": "low" },
+      "safety": "caution",
+      "safetyNote": "Kostenpflichtig (7,99 €). Native Apple-TV-App, keine detaillierten Datenschutzangaben öffentlich einsehbar.",
+      "stores": {
+        "ios": "https://apps.apple.com/app/navifin/id6504429337"
+      }
+    }
+  ]
+}
