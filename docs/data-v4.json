@@ -1,0 +1,233 @@
+{
+  "apps": [
+    {
+      "id": "finamp",
+      "name": "Finamp",
+      "tagline": "Der Community-Standard für Jellyfin-Musik auf Android – Open Source, riesiger Funktionsumfang, Offline-Sync und Gapless Playback.",
+      "iconFallback": "🎵",
+      "iconUrl": "https://github.com/UnicornsOnLSD.png",
+      "platforms": ["android"],
+      "targetSystem": "music",
+      "features": {
+        "music": true, "videos": false, "series": false, "livetv": false,
+        "seerr": false, "downloads": true, "chromecast": true, "airplay": false,
+        "carplay": false, "android_auto": true, "lyrics": true, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "high", "usability": "mid", "clean": "mid", "apple": "mid", "spotify": "high" },
+      "safety": "safe",
+      "safetyNote": "Open Source, keine Datenweitergabe, keine Datensammlung. Kommuniziert nur mit deinem Jellyfin-Server.",
+      "stores": {
+        "android": "https://play.google.com/store/apps/details?id=com.unicornsonlsd.finamp",
+        "fdroid": "https://f-droid.org/packages/com.unicornsonlsd.finamp/"
+      }
+    },
+    {
+      "id": "gelli",
+      "name": "Gelli",
+      "tagline": "Minimalistischer, extrem schneller nativer Android-Player. Ideal für alte Geräte und große Bibliotheken.",
+      "iconFallback": "🍇",
+      "iconUrl": "https://github.com/dkanada.png",
+      "platforms": ["android"],
+      "targetSystem": "music",
+      "features": {
+        "music": true, "videos": false, "series": false, "livetv": false,
+        "seerr": false, "downloads": true, "chromecast": false, "airplay": false,
+        "carplay": false, "android_auto": false, "lyrics": false, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "low", "usability": "high", "clean": "high", "apple": "low", "spotify": "low" },
+      "safety": "safe",
+      "safetyNote": "Open Source, keine Registrierung, kein Tracking, werbefrei.",
+      "stores": {
+        "fdroid": "https://f-droid.org/packages/xyz.jellyfin.gelli/"
+      }
+    },
+    {
+      "id": "jamfish",
+      "name": "Jamfish",
+      "tagline": "Schlanker, auf Gelli basierender nativer Musik-Player mit Gapless Playback und Offline-Downloads.",
+      "iconFallback": "🐟",
+      "platforms": ["android"],
+      "targetSystem": "music",
+      "features": {
+        "music": true, "videos": false, "series": false, "livetv": false,
+        "seerr": false, "downloads": true, "chromecast": false, "airplay": false,
+        "carplay": false, "android_auto": false, "lyrics": false, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "low", "usability": "high", "clean": "high", "apple": "low", "spotify": "low" },
+      "safety": "safe",
+      "safetyNote": "Open Source, basiert auf Gelli, keine bekannte Datensammlung.",
+      "stores": {
+        "fdroid": "https://f-droid.org/packages/org.adrianvictor.geleia/"
+      }
+    },
+    {
+      "id": "linthra",
+      "name": "Linthra",
+      "tagline": "Lokaler-first Open-Source-Player für Android & Linux. Jellyfin-Streaming, Offline-Cache und Chromecast ohne Google Play Services.",
+      "iconFallback": "🎸",
+      "iconUrl": "https://github.com/TheZupZup.png",
+      "platforms": ["android"],
+      "targetSystem": "music",
+      "features": {
+        "music": true, "videos": false, "series": false, "livetv": false,
+        "seerr": false, "downloads": true, "chromecast": true, "airplay": false,
+        "carplay": false, "android_auto": true, "lyrics": true, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "mid", "usability": "mid", "clean": "high", "apple": "low", "spotify": "low" },
+      "safety": "safe",
+      "safetyNote": "Open Source, kein Tracking, keine Analytics, kein Telemetrie-SDK. F-Droid-Build ist vollständig libre.",
+      "stores": {
+        "android": "https://play.google.com/store/apps/details?id=io.github.thezupzup.linthra",
+        "fdroid": "https://f-droid.org/packages/io.github.thezupzup.linthra/"
+      }
+    },
+    {
+      "id": "siansa",
+      "name": "Siansa",
+      "tagline": "Smart Music Client für Android, Android Auto und Android TV – Open Source (GPL-3.0), mit AudioMuse-KI-Integration.",
+      "iconFallback": "🧠",
+      "iconUrl": "https://github.com/echovaultstudio.png",
+      "platforms": ["android", "tv"],
+      "targetSystem": "music",
+      "features": {
+        "music": true, "videos": false, "series": false, "livetv": false,
+        "seerr": false, "downloads": true, "chromecast": true, "airplay": false,
+        "carplay": false, "android_auto": true, "lyrics": true, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "high", "usability": "mid", "clean": "mid", "apple": "low", "spotify": "low" },
+      "safety": "safe",
+      "safetyNote": "Open Source (GPL 3.0), keine bekannte Datensammlung.",
+      "stores": {
+        "fdroid": "https://siansa.app/fdroid/repo"
+      }
+    },
+    {
+      "id": "jellywave",
+      "name": "JellyWave",
+      "tagline": "Moderner Android-Musikplayer mit „Privacy First“-Versprechen und Android Auto.",
+      "iconFallback": "🌊",
+      "platforms": ["android"],
+      "targetSystem": "music",
+      "features": {
+        "music": true, "videos": false, "series": false, "livetv": false,
+        "seerr": false, "downloads": true, "chromecast": true, "airplay": false,
+        "carplay": false, "android_auto": true, "lyrics": false, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "mid", "usability": "high", "clean": "mid", "apple": "low", "spotify": "mid" },
+      "safety": "safe",
+      "safetyNote": "„Privacy First“: sammelt, speichert oder teilt keine personenbezogenen Daten.",
+      "stores": {
+        "android": "https://play.google.com/store/apps/details?id=com.jellywave.app"
+      }
+    },
+    {
+      "id": "coppelia",
+      "name": "Coppelia",
+      "tagline": "Nativer, plattformübergreifender Musik-Player für Jellyfin – Fokus auf Geschwindigkeit, Ästhetik und tiefe Bibliothekskontrolle.",
+      "iconFallback": "🎭",
+      "iconUrl": "https://github.com/j6k4m8.png",
+      "platforms": ["android"],
+      "targetSystem": "music",
+      "features": {
+        "music": true, "videos": false, "series": false, "livetv": false,
+        "seerr": false, "downloads": true, "chromecast": false, "airplay": false,
+        "carplay": false, "android_auto": false, "lyrics": false, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "mid", "usability": "mid", "clean": "high", "apple": "mid", "spotify": "low" },
+      "safety": "safe",
+      "safetyNote": "Open Source, keine bekannte Datensammlung.",
+      "stores": {
+        "fdroid": "https://f-droid.org/packages/com.matelsky.coppelia/"
+      }
+    },
+    {
+      "id": "jellymusic",
+      "name": "Jelly Music",
+      "tagline": "„Spotify für deine eigene Bibliothek“ – sauberer, schneller Android-Player mit Chromecast-Unterstützung.",
+      "iconFallback": "🎧",
+      "platforms": ["android"],
+      "targetSystem": "music",
+      "features": {
+        "music": true, "videos": false, "series": false, "livetv": false,
+        "seerr": false, "downloads": false, "chromecast": true, "airplay": false,
+        "carplay": false, "android_auto": false, "lyrics": false, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "mid", "usability": "high", "clean": "high", "apple": "low", "spotify": "high" },
+      "safety": "safe",
+      "safetyNote": "Keine Datenweitergabe, keine Datensammlung. Daten verlassen dein Netzwerk nicht.",
+      "stores": {
+        "android": "https://play.google.com/store/apps/details?id=com.qamarq.jellymusic"
+      }
+    },
+    {
+      "id": "oceanwaves",
+      "name": "OceanWaves",
+      "tagline": "Kostenloser Android-Client mit Fokus auf erweiterte Metadaten und Cross-Platform-Sync.",
+      "iconFallback": "🌊",
+      "platforms": ["android"],
+      "targetSystem": "music",
+      "features": {
+        "music": true, "videos": false, "series": false, "livetv": false,
+        "seerr": false, "downloads": false, "chromecast": false, "airplay": false,
+        "carplay": false, "android_auto": false, "lyrics": false, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "mid", "usability": "mid", "clean": "mid", "apple": "low", "spotify": "low" },
+      "safety": "caution",
+      "safetyNote": "Laut Play Store keine Datensammlung, aber Beta-Status und keine detaillierte Datenschutzerklärung verfügbar.",
+      "stores": {
+        "android": "https://play.google.com/store/apps/details?id=com.zfredesign.myapplicationdump"
+      }
+    },
+    {
+      "id": "jellify",
+      "name": "Jellify",
+      "tagline": "Moderner Open-Source-Musikplayer (React Native) mit Offline-Support und CarPlay/Android Auto (WIP).",
+      "iconFallback": "🪼",
+      "iconUrl": "https://github.com/Jellify-Music.png",
+      "platforms": ["android"],
+      "targetSystem": "music",
+      "features": {
+        "music": true, "videos": false, "series": false, "livetv": false,
+        "seerr": false, "downloads": true, "chromecast": false, "airplay": false,
+        "carplay": false, "android_auto": true, "lyrics": false, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "mid", "usability": "low", "clean": "mid", "apple": "low", "spotify": "mid" },
+      "safety": "caution",
+      "safetyNote": "Open Source, aber anonymisierte Nutzungsdaten und Diagnose werden erhoben (opt-in Monitoring).",
+      "stores": {
+        "android": "https://play.google.com/store/apps/details?id=com.jellify.app"
+      }
+    },
+    {
+      "id": "fintunes",
+      "name": "Fintunes",
+      "tagline": "Plattformübergreifender (iOS/Android) Streaming-Player mit Fokus auf Chromecast und sauberer Oberfläche.",
+      "iconFallback": "📻",
+      "iconUrl": "https://github.com/leinelissen.png",
+      "platforms": ["android"],
+      "targetSystem": "music",
+      "features": {
+        "music": true, "videos": false, "series": false, "livetv": false,
+        "seerr": false, "downloads": true, "chromecast": true, "airplay": false,
+        "carplay": false, "android_auto": false, "lyrics": false, "karaoke": false,
+        "playlists": true
+      },
+      "ratings": { "features": "mid", "usability": "high", "clean": "high", "apple": "low", "spotify": "low" },
+      "safety": "caution",
+      "safetyNote": "Open Source, aber optionale Crash-Logging/Analytics (opt-in).",
+      "stores": {
+        "android": "https://play.google.com/store/apps/details?id=com.fintunes.app"
+      }
+    }
+  ]
+}
