@@ -1,0 +1,1011 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101218">
+  <title>Jellyfin-Clients – passende Apps finden</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #101218;
+      --panel: #191d26;
+      --panel-raised: #202633;
+      --border: #303847;
+      --text: #f3f5f8;
+      --muted: #aab3c2;
+      --accent: #bd83ff;
+      --accent-bg: #352448;
+      --green: #67d9a1;
+      --yellow: #f3cb69;
+      --red: #ff9a91;
+      --radius: 16px;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    button, select, input { font: inherit; }
+
+    button, select {
+      color: var(--text);
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+
+    button { cursor: pointer; }
+
+    button:hover, select:hover { border-color: var(--accent); }
+
+    button:focus-visible, select:focus-visible, a:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    a { color: inherit; }
+
+    .wrap {
+      width: min(1120px, calc(100% - 32px));
+      margin-inline: auto;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 5;
+      background: rgb(16 18 24 / 94%);
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(14px);
+    }
+
+    .topbar-inner {
+      min-height: 58px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand {
+      font-weight: 800;
+      letter-spacing: -.03em;
+    }
+
+    .brand span { color: var(--accent); }
+
+    .top-note {
+      color: var(--muted);
+      font-size: .88rem;
+    }
+
+    .hero { padding: 34px 0 20px; }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(2rem, 5vw, 3.1rem);
+      letter-spacing: -.05em;
+      line-height: 1.08;
+    }
+
+    .hero p {
+      max-width: 760px;
+      margin: 12px 0 0;
+      color: var(--muted);
+    }
+
+    .section-label {
+      display: block;
+      margin-bottom: 8px;
+      color: var(--muted);
+      font-size: .77rem;
+      font-weight: 750;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+    }
+
+    .presets { margin: 0 0 18px; }
+
+    .preset-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 9px;
+    }
+
+    .preset {
+      min-height: 76px;
+      padding: 11px 12px;
+      text-align: left;
+      border-radius: 13px;
+    }
+
+    .preset strong {
+      display: block;
+      font-size: .9rem;
+    }
+
+    .preset span {
+      display: block;
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: .77rem;
+    }
+
+    .preset[aria-pressed="true"] {
+      border-color: var(--accent);
+      background: var(--accent-bg);
+    }
+
+    .filter-panel {
+      padding: 17px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+
+    .filter-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 14px;
+    }
+
+    .filter-head h2 {
+      margin: 0;
+      font-size: 1.08rem;
+    }
+
+    .filter-head p {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: .84rem;
+    }
+
+    .reset-button {
+      flex: 0 0 auto;
+      min-height: 38px;
+      padding: 7px 12px;
+    }
+
+    .filter-section {
+      margin-top: 18px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+    }
+
+    .filter-section h3 {
+      margin: 0 0 8px;
+      font-size: .91rem;
+    }
+
+    .helper {
+      display: block;
+      margin-top: 7px;
+      color: var(--muted);
+      font-size: .8rem;
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    .chip {
+      min-height: 37px;
+      padding: 6px 11px;
+      color: var(--muted);
+      border-radius: 999px;
+    }
+
+    .chip[aria-pressed="true"] {
+      color: white;
+      border-color: var(--accent);
+      background: var(--accent-bg);
+    }
+
+    .filter-row {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 17px;
+    }
+
+    .control {
+      min-width: 0;
+      padding: 12px;
+      background: var(--panel-raised);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    .control label {
+      display: block;
+      margin-bottom: 6px;
+      font-size: .84rem;
+      font-weight: 700;
+    }
+
+    .control small {
+      display: block;
+      min-height: 2.4em;
+      margin-bottom: 8px;
+      color: var(--muted);
+      font-size: .76rem;
+    }
+
+    .control select {
+      width: 100%;
+      min-height: 41px;
+      padding: 7px 9px;
+    }
+
+    .notice {
+      margin: 13px 0 18px;
+      padding: 11px 13px;
+      color: var(--muted);
+      background: #211f1a;
+      border: 1px solid #554a32;
+      border-radius: 12px;
+      font-size: .84rem;
+    }
+
+    .notice strong { color: var(--yellow); }
+
+    .results-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin: 18px 0 10px;
+    }
+
+    .results-head p {
+      margin: 0;
+      color: var(--muted);
+    }
+
+    .results-head strong { color: var(--text); }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      padding-bottom: 34px;
+    }
+
+    .card {
+      min-width: 0;
+      padding: 16px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .card h3 {
+      margin: 0;
+      font-size: 1.07rem;
+      letter-spacing: -.02em;
+    }
+
+    .tagline {
+      margin: 5px 0 0;
+      color: var(--muted);
+      font-size: .89rem;
+    }
+
+    .category {
+      flex: 0 0 auto;
+      padding: 4px 8px;
+      color: #ead9ff;
+      background: var(--accent-bg);
+      border-radius: 999px;
+      font-size: .73rem;
+      font-weight: 750;
+    }
+
+    .badges, .features, .ratings, .links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .badges { margin-top: 12px; }
+
+    .badge, .feature, .rating {
+      padding: 4px 8px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--muted);
+      font-size: .76rem;
+    }
+
+    .features { margin-top: 9px; }
+
+    .feature { background: var(--panel-raised); }
+
+    .ratings { margin-top: 10px; }
+
+    .rating.high { color: var(--green); }
+    .rating.mid { color: var(--yellow); }
+    .rating.low { color: var(--red); }
+
+    .compat-note {
+      margin: 10px 0 0;
+      padding: 8px 10px;
+      color: var(--muted);
+      background: var(--panel-raised);
+      border-radius: 9px;
+      font-size: .78rem;
+    }
+
+    .card-bottom {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-top: 13px;
+      padding-top: 11px;
+      border-top: 1px solid var(--border);
+    }
+
+    .privacy {
+      color: var(--muted);
+      font-size: .76rem;
+    }
+
+    .privacy.safe { color: var(--green); }
+    .privacy.check { color: var(--yellow); }
+
+    .links { justify-content: flex-end; }
+
+    .store-link {
+      display: inline-flex;
+      align-items: center;
+      min-height: 33px;
+      padding: 5px 9px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      text-decoration: none;
+      font-size: .77rem;
+    }
+
+    .store-link:hover {
+      border-color: var(--accent);
+      background: var(--panel-raised);
+    }
+
+    .empty, .error {
+      grid-column: 1 / -1;
+      padding: 28px 18px;
+      color: var(--muted);
+      text-align: center;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+
+    .empty strong {
+      display: block;
+      margin-bottom: 5px;
+      color: var(--text);
+    }
+
+    .footnote {
+      padding: 0 0 34px;
+      color: var(--muted);
+      font-size: .8rem;
+    }
+
+    @media (max-width: 820px) {
+      .preset-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .filter-row { grid-template-columns: 1fr 1fr; }
+      .control:last-child { grid-column: 1 / -1; }
+    }
+
+    @media (max-width: 620px) {
+      .grid { grid-template-columns: 1fr; }
+      .filter-row { grid-template-columns: 1fr; }
+      .control:last-child { grid-column: auto; }
+      .control small { min-height: 0; }
+      .results-head { align-items: flex-start; flex-direction: column; }
+    }
+
+    @media (max-width: 430px) {
+      .wrap { width: min(100% - 22px, 1120px); }
+      .hero { padding-top: 27px; }
+      .filter-panel { padding: 13px; }
+      .filter-head { align-items: flex-start; }
+      .filter-head p { max-width: 210px; }
+      .preset-grid { gap: 7px; }
+      .preset { padding: 9px; }
+      .card { padding: 14px; }
+      .card-top { display: block; }
+      .category { display: inline-block; margin-top: 8px; }
+      .card-bottom { align-items: flex-start; flex-direction: column; }
+      .links { justify-content: flex-start; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <div class="brand">Jellyfin <span>Clients</span></div>
+      <span class="top-note">Filtern, vergleichen, auswählen</span>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <h1>Finde einen Client,<br>der zu deinen Geräten passt.</h1>
+      <p>
+        Geräte und Funktionen auswählen, dann nach Nutzbarkeit, Aufgeräumtheit oder
+        Funktionsumfang ordnen. Es gibt kein Suchfeld – die Auswahl läuft über Filter.
+      </p>
+    </section>
+
+    <section class="presets" aria-labelledby="preset-title">
+      <span class="section-label" id="preset-title">Schnellfilter</span>
+      <div class="preset-grid" id="presets">
+        <button class="preset" type="button" data-preset="watch-android-music" aria-pressed="false">
+          <strong>⌚ Apple Watch + Android</strong>
+          <span>Musik hören; beide Geräte erforderlich</span>
+        </button>
+        <button class="preset" type="button" data-preset="tv-ipad-seerr" aria-pressed="false">
+          <strong>📺 TV + iPad</strong>
+          <span>Filme, Serien und Seerr auf beiden Plattformen</span>
+        </button>
+        <button class="preset" type="button" data-preset="simple-music" aria-pressed="false">
+          <strong>🎵 Musik, einfach bedienbar</strong>
+          <span>Musikclients; Nutzbarkeit zuerst</span>
+        </button>
+        <button class="preset" type="button" data-preset="music-everything" aria-pressed="false">
+          <strong>🎶 Musik mit vielen Funktionen</strong>
+          <span>Musikclients; Funktionsumfang zuerst</span>
+        </button>
+      </div>
+    </section>
+
+    <section class="filter-panel" aria-labelledby="filters-title">
+      <div class="filter-head">
+        <div>
+          <h2 id="filters-title">Filter &amp; Reihenfolge</h2>
+          <p>Mehrere Geräte und Funktionen lassen sich kombinieren.</p>
+        </div>
+        <button id="reset" class="reset-button" type="button">Zurücksetzen</button>
+      </div>
+
+      <div class="filter-section">
+        <h3>1. Auf welchen Geräten soll die App laufen?</h3>
+        <div id="platforms" class="chips"></div>
+        <span class="helper" id="platform-help">
+          Standard: Eine App muss auf allen ausgewählten Plattformen laufen.
+        </span>
+      </div>
+
+      <div class="filter-section">
+        <h3>2. Was soll die App können?</h3>
+        <div id="features" class="chips"></div>
+        <span class="helper" id="feature-help">
+          Standard: Die App muss alle ausgewählten Funktionen bieten.
+        </span>
+      </div>
+
+      <div class="filter-row">
+        <div class="control">
+          <label for="target">Inhalt</label>
+          <small>Welche Art Client wird gesucht?</small>
+          <select id="target">
+            <option value="all">Alle Inhalte</option>
+            <option value="music">Musik</option>
+            <option value="video">Video</option>
+            <option value="both">Musik &amp; Video</option>
+          </select>
+        </div>
+
+        <div class="control">
+          <label for="minimum">Mindest-Nutzbarkeit</label>
+          <small>Blendet niedrig bewertete oder unbekannte Werte aus.</small>
+          <select id="minimum">
+            <option value="0">Keine Mindestbewertung</option>
+            <option value="1">Mindestens niedrig</option>
+            <option value="2">Mindestens mittel</option>
+            <option value="3">Nur hoch</option>
+          </select>
+        </div>
+
+        <div class="control">
+          <label for="order">Reihenfolge</label>
+          <small>Eine Priorität wählen; passende Apps stehen weiter oben.</small>
+          <select id="order">
+            <option value="relevance">Beste Übereinstimmung zuerst</option>
+            <option value="clean">Aufgeräumteste zuerst</option>
+            <option value="usability">Einfachste Bedienung zuerst</option>
+            <option value="features">Meiste Funktionen zuerst</option>
+            <option value="name">Name A–Z</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <aside class="notice" role="note">
+      <strong>Hinweis zu TV-Geräten:</strong>
+      „TV“ ist in den Daten eine allgemeine Geräteklasse. Ob eine App auf Magenta TV läuft,
+      ist nicht bestätigt und sollte beim Anbieter geprüft werden.
+    </aside>
+
+    <div class="results-head" aria-live="polite">
+      <p id="count">Client-Daten werden geladen …</p>
+      <p>Bewertungen sind redaktionelle Orientierung.</p>
+    </div>
+
+    <section id="results" class="grid" aria-label="Gefundene Jellyfin-Clients"></section>
+
+    <p class="footnote">
+      Fehlende Bewertungen bedeuten „nicht bekannt“, nicht „schlecht“.
+      Datenschutzkennzeichnungen ersetzen keine Prüfung der jeweiligen Datenschutzerklärung.
+      Für Filter wird die Datei <code>clients.json</code> neben dieser HTML-Datei benötigt.
+    </p>
+  </main>
+
+  <script>
+    "use strict";
+
+    const DATA_URL = "clients.json";
+
+    const PLATFORM_NAMES = {
+      ios: "Apple: iPhone / iPad",
+      android: "Android",
+      watchos: "Apple Watch",
+      wearos: "Wear OS",
+      web: "Web",
+      desktop: "Desktop",
+      tv: "TV / Streaming",
+      vr: "VR / XR",
+      cli: "Terminal",
+      auto: "Auto",
+      console: "Konsole"
+    };
+
+    const FEATURE_NAMES = {
+      music: "Musik",
+      videos: "Filme",
+      series: "Serien",
+      livetv: "Live-TV",
+      seerr: "Seerr",
+      downloads: "Offline-Downloads",
+      chromecast: "Chromecast",
+      airplay: "AirPlay",
+      carplay: "CarPlay",
+      android_auto: "Android Auto",
+      lyrics: "Lyrics",
+      playlists: "Playlists"
+    };
+
+    const STORE_NAMES = {
+      ios: "App Store",
+      android: "Google Play",
+      fdroid: "F-Droid",
+      github: "Projektseite",
+      web: "Webseite"
+    };
+
+    const TARGET_NAMES = {
+      music: "Musik",
+      video: "Video",
+      both: "Musik & Video"
+    };
+
+    const LEVELS = { low: 1, mid: 2, high: 3 };
+    const LEVEL_NAMES = { low: "Niedrig", mid: "Mittel", high: "Hoch" };
+
+    const state = {
+      apps: [],
+      platforms: new Set(),
+      features: new Set(),
+      target: "all",
+      minimumUsability: 0,
+      order: "relevance",
+      preset: null
+    };
+
+    const platformContainer = document.getElementById("platforms");
+    const featureContainer = document.getElementById("features");
+    const resultsContainer = document.getElementById("results");
+
+    function addChip(container, label, value, selectedSet, onChange) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "chip";
+      button.textContent = label;
+      button.setAttribute("aria-pressed", String(selectedSet.has(value)));
+
+      button.addEventListener("click", () => {
+        if (selectedSet.has(value)) selectedSet.delete(value);
+        else selectedSet.add(value);
+
+        button.setAttribute("aria-pressed", String(selectedSet.has(value)));
+        state.preset = null;
+        updatePresetButtons();
+        onChange();
+      });
+
+      container.appendChild(button);
+    }
+
+    function buildFilterControls(data = {}) {
+      platformContainer.replaceChildren();
+      featureContainer.replaceChildren();
+
+      const platformLabels = { ...PLATFORM_NAMES, ...(data.platforms || {}) };
+      const featureLabels = { ...FEATURE_NAMES, ...(data.featureLabels || {}) };
+
+      Object.entries(platformLabels).forEach(([key, label]) => {
+        addChip(platformContainer, label, key, state.platforms, render);
+      });
+
+      Object.entries(featureLabels).forEach(([key, label]) => {
+        addChip(featureContainer, label, key, state.features, render);
+      });
+    }
+
+    function matchesPlatforms(app) {
+      if (state.platforms.size === 0) return true;
+      const supported = app.platforms || [];
+
+      // Mehrere ausgewählte Geräte sind standardmäßig eine UND-Suche.
+      return [...state.platforms].every(platform => supported.includes(platform));
+    }
+
+    function matchesFeatures(app) {
+      if (state.features.size === 0) return true;
+      const available = app.features || {};
+
+      // Mehrere ausgewählte Funktionen müssen alle vorhanden sein.
+      return [...state.features].every(feature => available[feature] === true);
+    }
+
+    function matchesTarget(app) {
+      if (state.target === "all") return true;
+      if (state.target === "both") return app.targetSystem === "both";
+      return app.targetSystem === state.target || app.targetSystem === "both";
+    }
+
+    function matchesMinimumUsability(app) {
+      if (state.minimumUsability === 0) return true;
+      const score = LEVELS[app.ratings?.usability] || 0;
+      return score >= state.minimumUsability;
+    }
+
+    function matchesFilters(app) {
+      return matchesPlatforms(app) &&
+        matchesFeatures(app) &&
+        matchesTarget(app) &&
+        matchesMinimumUsability(app);
+    }
+
+    function score(app, key) {
+      return LEVELS[app.ratings?.[key]] || 0;
+    }
+
+    function relevanceScore(app) {
+      let total = 0;
+
+      for (const platform of state.platforms) {
+        if (app.platforms?.includes(platform)) total += 4;
+      }
+
+      for (const feature of state.features) {
+        if (app.features?.[feature] === true) total += 2;
+      }
+
+      total += score(app, "usability");
+      total += score(app, "clean");
+      return total;
+    }
+
+    function getResults() {
+      const apps = state.apps.filter(matchesFilters);
+
+      apps.sort((a, b) => {
+        if (state.order === "name") {
+          return a.name.localeCompare(b.name, "de");
+        }
+
+        if (state.order === "clean") {
+          return score(b, "clean") - score(a, "clean") ||
+            score(b, "usability") - score(a, "usability") ||
+            a.name.localeCompare(b.name, "de");
+        }
+
+        if (state.order === "usability") {
+          return score(b, "usability") - score(a, "usability") ||
+            score(b, "clean") - score(a, "clean") ||
+            a.name.localeCompare(b.name, "de");
+        }
+
+        if (state.order === "features") {
+          return score(b, "features") - score(a, "features") ||
+            a.name.localeCompare(b.name, "de");
+        }
+
+        return relevanceScore(b) - relevanceScore(a) ||
+          a.name.localeCompare(b.name, "de");
+      });
+
+      return apps;
+    }
+
+    function appendText(parent, tag, className, text) {
+      const element = document.createElement(tag);
+      if (className) element.className = className;
+      element.textContent = text;
+      parent.appendChild(element);
+      return element;
+    }
+
+    function makeCard(app) {
+      const card = document.createElement("article");
+      card.className = "card";
+
+      const header = document.createElement("div");
+      header.className = "card-top";
+
+      const titleArea = document.createElement("div");
+      appendText(titleArea, "h3", "", app.name);
+      appendText(titleArea, "p", "tagline", app.tagline || "Keine Beschreibung vorhanden.");
+      header.appendChild(titleArea);
+      appendText(header, "span", "category", TARGET_NAMES[app.targetSystem] || "Client");
+      card.appendChild(header);
+
+      const platforms = document.createElement("div");
+      platforms.className = "badges";
+
+      (app.platforms || []).forEach(key => {
+        appendText(platforms, "span", "badge", PLATFORM_NAMES[key] || key);
+      });
+
+      card.appendChild(platforms);
+
+      const featureList = document.createElement("div");
+      featureList.className = "features";
+
+      Object.entries(app.features || {}).forEach(([key, enabled]) => {
+        if (enabled) {
+          appendText(featureList, "span", "feature", FEATURE_NAMES[key] || key);
+        }
+      });
+
+      if (featureList.childElementCount > 0) card.appendChild(featureList);
+
+      const ratings = document.createElement("div");
+      ratings.className = "ratings";
+
+      [
+        ["usability", "Nutzbarkeit"],
+        ["clean", "Aufgeräumtheit"],
+        ["features", "Funktionsumfang"]
+      ].forEach(([key, label]) => {
+        const value = app.ratings?.[key];
+        if (!LEVELS[value]) return;
+
+        appendText(
+          ratings,
+          "span",
+          `rating ${value}`,
+          `${label}: ${LEVEL_NAMES[value]}`
+        );
+      });
+
+      if (ratings.childElementCount > 0) card.appendChild(ratings);
+
+      if ((app.platforms || []).includes("tv")) {
+        appendText(
+          card,
+          "p",
+          "compat-note",
+          "TV-Unterstützung ist allgemein angegeben. Magenta-TV-Kompatibilität bitte beim Anbieter prüfen."
+        );
+      }
+
+      const bottom = document.createElement("div");
+      bottom.className = "card-bottom";
+
+      const privacyValue = app.privacy || "unknown";
+      let privacyText = "Datenschutzangabe nicht vorhanden";
+      let privacyClass = "";
+
+      if (privacyValue === "safe") {
+        privacyText = "Projektangabe: offiziell / Open Source";
+        privacyClass = "safe";
+      } else if (privacyValue === "check") {
+        privacyText = "Datenschutz bitte prüfen";
+        privacyClass = "check";
+      }
+
+      appendText(bottom, "span", `privacy ${privacyClass}`, privacyText);
+
+      const links = document.createElement("div");
+      links.className = "links";
+
+      Object.entries(app.stores || {}).forEach(([key, url]) => {
+        if (typeof url !== "string" || !/^https?:\/\//i.test(url)) return;
+
+        const link = document.createElement("a");
+        link.className = "store-link";
+        link.href = url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = STORE_NAMES[key] || key;
+        link.setAttribute(
+          "aria-label",
+          `${app.name}: ${STORE_NAMES[key] || key} öffnen`
+        );
+        links.appendChild(link);
+      });
+
+      bottom.appendChild(links);
+      card.appendChild(bottom);
+
+      return card;
+    }
+
+    function render() {
+      if (!state.apps.length) return;
+
+      const apps = getResults();
+      document.getElementById("count").innerHTML =
+        `<strong>${apps.length}</strong> von <strong>${state.apps.length}</strong> Clients`;
+
+      if (apps.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "empty";
+
+        appendText(empty, "strong", "", "Keine passenden Clients gefunden.");
+        appendText(
+          empty,
+          "span",
+          "",
+          "Für diese Gerätekombination gibt es im aktuellen Katalog keinen passenden Eintrag. Prüfe, ob die App wirklich auf jedem ausgewählten Gerät läuft, oder entferne einen Geräte- beziehungsweise Funktionsfilter."
+        );
+
+        resultsContainer.replaceChildren(empty);
+        return;
+      }
+
+      const fragment = document.createDocumentFragment();
+      apps.forEach(app => fragment.appendChild(makeCard(app)));
+      resultsContainer.replaceChildren(fragment);
+    }
+
+    function updatePresetButtons() {
+      document.querySelectorAll("[data-preset]").forEach(button => {
+        button.setAttribute(
+          "aria-pressed",
+          String(button.dataset.preset === state.preset)
+        );
+      });
+    }
+
+    function applyPreset(name) {
+      state.platforms.clear();
+      state.features.clear();
+      state.target = "all";
+      state.minimumUsability = 0;
+      state.order = "relevance";
+      state.preset = name;
+
+      if (name === "watch-android-music") {
+        state.platforms.add("watchos");
+        state.platforms.add("android");
+        state.features.add("music");
+      } else if (name === "tv-ipad-seerr") {
+        state.platforms.add("tv");
+        state.platforms.add("ios");
+        state.features.add("videos");
+        state.features.add("series");
+        state.features.add("seerr");
+      } else if (name === "simple-music") {
+        state.features.add("music");
+        state.target = "music";
+        state.order = "usability";
+      } else if (name === "music-everything") {
+        state.features.add("music");
+        state.target = "music";
+        state.order = "features";
+      }
+
+      document.getElementById("target").value = state.target;
+      document.getElementById("minimum").value = String(state.minimumUsability);
+      document.getElementById("order").value = state.order;
+
+      buildFilterControls();
+      updatePresetButtons();
+      render();
+    }
+
+    document.getElementById("presets").addEventListener("click", event => {
+      const button = event.target.closest("[data-preset]");
+      if (button) applyPreset(button.dataset.preset);
+    });
+
+    document.getElementById("target").addEventListener("change", event => {
+      state.target = event.target.value;
+      state.preset = null;
+      updatePresetButtons();
+      render();
+    });
+
+    document.getElementById("minimum").addEventListener("change", event => {
+      state.minimumUsability = Number(event.target.value);
+      state.preset = null;
+      updatePresetButtons();
+      render();
+    });
+
+    document.getElementById("order").addEventListener("change", event => {
+      state.order = event.target.value;
+      state.preset = null;
+      updatePresetButtons();
+      render();
+    });
+
+    document.getElementById("reset").addEventListener("click", () => {
+      state.platforms.clear();
+      state.features.clear();
+      state.target = "all";
+      state.minimumUsability = 0;
+      state.order = "relevance";
+      state.preset = null;
+
+      document.getElementById("target").value = "all";
+      document.getElementById("minimum").value = "0";
+      document.getElementById("order").value = "relevance";
+
+      buildFilterControls();
+      updatePresetButtons();
+      render();
+    });
+
+    fetch(DATA_URL)
+      .then(response => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return response.json();
+      })
+      .then(data => {
+        if (!Array.isArray(data.apps)) {
+          throw new Error("Die JSON-Datei enthält kein apps-Array.");
+        }
+
+        state.apps = data.apps;
+        buildFilterControls(data);
+        render();
+      })
+      .catch(error => {
+        document.getElementById("count").textContent =
+          "Client-Daten konnten nicht geladen werden.";
+
+        const message = document.createElement("div");
+        message.className = "error";
+        message.textContent =
+          `Fehler beim Laden von ${DATA_URL}: ${error.message}. ` +
+          "Lege clients.json neben index.html ab und öffne die Seite über einen Webserver.";
+
+        resultsContainer.replaceChildren(message);
+      });
+  </script>
+</body>
+</html>
