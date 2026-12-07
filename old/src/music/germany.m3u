@@ -1,5 +1,6 @@
 #EXTM3U
-curl.exe -L -A "Cool Radio App/1.2" "https://de1.api.radio-browser.info/m3u/stations/bycountryexact/germany" -o germany.m3u
+#curl.exe -L -A "Cool Radio App/1.2" "https://de1.api.radio-browser.info/m3u/stations/bycountryexact/germany" -o germany.m3u
+
 #RADIOBROWSERUUID:ffc0d701-f43b-4232-8be6-f7ff72add8ef
 #EXTINF:1,	Blasmusikradio mit Bernd
 https://stream.laut.fm/blasmusikradio_mit_bernd
@@ -3084,37 +3085,9 @@ http://stream.m945.de/m945-lq.aac
 #EXTINF:1,afk M94.5 (MP3 HQ )
 http://stream.m945.de/m945-hq
 
-#RADIOBROWSERUUID:e2c3777d-f901-4167-bef9-99504ce18f91
-#EXTINF:1,AFK Max Nürnberg
-http://stream.afkmax.de/afkmax-hq.mp3
-
 #RADIOBROWSERUUID:963be678-0601-11e8-ae97-52543be04c81
 #EXTINF:1,AFN 360 Bavaria
 http://playerservices.streamtheworld.com/m3u/AFNE_BAV.m3u
-
-#RADIOBROWSERUUID:96392379-0601-11e8-ae97-52543be04c81
-#EXTINF:1,AFN 360 Kaiserslautern
-http://playerservices.streamtheworld.com/m3u/AFNE_KTN.m3u
-
-#RADIOBROWSERUUID:963c4591-0601-11e8-ae97-52543be04c81
-#EXTINF:1,AFN 360 Spangdahlem
-http://playerservices.streamtheworld.com/m3u/AFNE_SPG.m3u
-
-#RADIOBROWSERUUID:962580e6-0601-11e8-ae97-52543be04c81
-#EXTINF:1,AFN 360 Stuttgart
-http://playerservices.streamtheworld.com/m3u/AFNE_STU.m3u
-
-#RADIOBROWSERUUID:963c4c7e-0601-11e8-ae97-52543be04c81
-#EXTINF:1,AFN 360 Wiesbaden
-http://playerservices.streamtheworld.com/m3u/AFNE_WBN.m3u
-
-#RADIOBROWSERUUID:6ac7e70c-fcbb-4421-a445-cb70a0a7d9f7
-#EXTINF:1,AFN Stuttgart-The Eagle
-http://playerservices.streamtheworld.com/api/livestream-redirect/AFNE_STU.mp3
-
-#RADIOBROWSERUUID:da22d964-afcb-4731-9244-4f39ae396605
-#EXTINF:1,Africa Goes Angeln
-https://africagoesangeln.stream.laut.fm/africa_goes_angeln
 
 #RADIOBROWSERUUID:5864ddfe-43df-4d8c-85a6-abf4da64caad
 #EXTINF:1,After Hour
@@ -3184,10 +3157,6 @@ https://al-dente.stream.laut.fm/al-dente
 #EXTINF:1,Albtalradio
 https://stream.laut.fm/albtalradio
 
-#RADIOBROWSERUUID:c52a2666-522e-425f-b4c9-9597e078da37
-#EXTINF:1,ALEX Offener Kanal Berlin
-http://alex-radio.rosebud-media.de:8000/alex-radio
-
 #RADIOBROWSERUUID:f19b34d2-ec9b-4fcd-8569-1b15baea2818
 #EXTINF:1,All Dixie Rock
 http://streaming.live365.com/a88164
@@ -3241,18 +3210,6 @@ https://alles-volksmusik.stream.laut.fm/alles-volksmusik
 #RADIOBROWSERUUID:17c333e4-db1f-40ba-a2b3-a2b8662c863e
 #EXTINF:1,ALLESDRIN
 https://stream.laut.fm/allesdrin
-
-#RADIOBROWSERUUID:56ec0fa6-2db4-4cfc-8e06-50f0bea10490
-#EXTINF:1,AllgaeuHIT
-https://stream.allgaeuhit.de/allgaeuhit/mp3-192?ref=onlinetingfm
-
-#RADIOBROWSERUUID:6192e55c-d084-11e8-a54a-52543be04c81
-#EXTINF:1,AllgäuHIT
-http://allgaeuhit-stream.de/allgaeuhit
-
-#RADIOBROWSERUUID:f0a82204-c8c5-465c-839b-3bb01dc47cff
-#EXTINF:1,AllgäuHIT - Dein Allgäu. Dein Radio - Ein Hitmix aus aktuellen Pop- und Rocktiteln, ergänzt um echte Klassiker aus den 80er und 90er Jahren + Austropop. 
-https://stream.allgaeuhit.de/allgaeuhit/mp3-192?ref=radio-browser
 
 #RADIOBROWSERUUID:9e898013-7ee8-4ab9-8333-65a444684519
 #EXTINF:1,Allkillers Nofillers
@@ -3382,10 +3339,6 @@ https://stream.laut.fm/animealive
 #EXTINF:1,AnimeRadio.de
 http://stream.animeradio.de/animeradio.mp3
 
-#RADIOBROWSERUUID:47f9de9e-d5b9-45e9-8fa9-18ed10f08629
-#EXTINF:1,AnimeRadio.de
-https://stream.animeradio.de/animeradio.mp3
-
 #RADIOBROWSERUUID:bdf4758c-9dcc-4552-a97c-2c55c7402df9
 #EXTINF:1,Anmacha 24
 https://stream.laut.fm/anmacha24
@@ -3437,26 +3390,6 @@ https://stream.antenne.com/80erparty/aac-64/stream.antenne.com/play.m3u
 #RADIOBROWSERUUID:1eb3385e-3676-4ef7-8bb2-a9ddd7cefc46
 #EXTINF:1,Antenne 90er
 https://stream.antenne.com/antenne-nds-90er/aac-64/stream.antenne.com/play.m3u
-
-#RADIOBROWSERUUID:82e8024e-317e-4601-b3b1-aadd7279660a
-#EXTINF:1,Antenne AC
-https://stream.lokalradio.nrw/444z5bb?t=1781102007667&listenerid=196b4b4bc1d1ac4f52fcf98eeff4e532&aw_0_req.userConsentV2=CQllpoAQllpoAAFADBDECiFsAP_gAEPgAAYgG4QEQAGAAZAA8ACQAFgAMgAhABfAE4ANUAdwBEwD9gIqAXmAvYBuAF5wDwAGAAZAA8ACQAFgAMgAhABfAE4ANUAdwBEwD9gIqAXmAAAA.IG4QEQAGAAZAA8ACQAFgAMgAhABfAE4ANUAdwBEwD9gIqAXmAvYBuAAA.f_wACHwAAAAA
-
-#RADIOBROWSERUUID:3a1b3d8a-5697-11e8-b0ce-52543be04c81
-#EXTINF:1,Antenne AC
-http://mp3.antenneac.c.nmdn.net/ps-antenneac/livestream.mp3
-
-#RADIOBROWSERUUID:002a5739-01b9-466e-9fed-eff9d980dd69
-#EXTINF:1,Antenne AC
-https://antenneac--di--nacs-ais-lgc--06--cdn.cast.addradio.de/antenneac/live/mp3/high
-
-#RADIOBROWSERUUID:634c7ed9-8576-4c3f-af28-51fbed4fe3d4
-#EXTINF:1,Antenne Alderaan
-http://stream.laut.fm/antennealderaan
-
-#RADIOBROWSERUUID:43dd2019-fb25-45ec-8e6d-4c4ebf817f13
-#EXTINF:1,Antenne Bad Kreuznach
-https://stream.radiogroup.de/antenne-badkreuznach/mp3-192/?ref=website
 
 #RADIOBROWSERUUID:78d27eb0-ad49-4188-be72-38f7137e4164
 #EXTINF:1,Antenne Bayern
@@ -3738,22 +3671,6 @@ http://mp3channels.webradio.antenne.de/workout-hits%20%20%20%20%20%20%20%20%20%2
 #EXTINF:1,Antenne Bayern, Schlagersahne
 http://stream.antenne.de/das-schlager-karussell/stream/aacp
 
-#RADIOBROWSERUUID:564e98fd-90f3-4dcf-9c06-679efdd8fbbd
-#EXTINF:1,Antenne Bethel
-https://antennebethel-live.cast.addradio.de/antennebethel/live/mp3/high
-
-#RADIOBROWSERUUID:97484c92-6046-4f82-ac75-710a2bcd2cb7
-#EXTINF:1,Antenne Bottrop
-https://stream.laut.fm/antenne-bottrop
-
-#RADIOBROWSERUUID:96063808-0601-11e8-ae97-52543be04c81
-#EXTINF:1,Antenne Brandenburg
-http://www.antennebrandenburg.de/live.m3u
-
-#RADIOBROWSERUUID:d57332f1-550a-441b-99c1-4db187e90154
-#EXTINF:1,Antenne Brandenburg Frankfurt Oder (AAC)
-https://antbrb-frankfurt.akamaized.net/hls/live/2017000-b/rbb_antbrb-frankfurt/192/seglist.m3u8
-
 #RADIOBROWSERUUID:e8bb5547-8f4c-4e19-abf4-986e758847f0
 #EXTINF:1,Antenne Brandenburg Studio Cottbus
 http://www.antennebrandenburg.de/cottbus/livemp3
@@ -3778,227 +3695,26 @@ http://play.antenne.de/weihnachts-hits.m3u
 #EXTINF:1,Antenne Dachau
 https://antenne-dachau.stream.laut.fm/antenne-dachau
 
-#RADIOBROWSERUUID:19750975-44ce-11e9-aa55-52543be04c81
-#EXTINF:1,Antenne Düsseldorf
-http://stream.antenneduesseldorf.de/444z5kv
-
-#RADIOBROWSERUUID:32395e28-e8d8-491f-a07e-806bf229cc73
-#EXTINF:1,Antenne Ehrenfeld
-https://antenne-ehrenfeld.stream.laut.fm/antenne-ehrenfeld
-
-#RADIOBROWSERUUID:1d08dc28-2a52-4254-a839-af6620e861a9
-#EXTINF:1,Antenne Franken
-https://antennefranken.stream.laut.fm/antennefranken
-
 #RADIOBROWSERUUID:e2ac9d26-2dd7-4720-a1ca-9af415588177
 #EXTINF:1,Antenne Germany
 https://stream.laut.fm/antenne-germany
-
-#RADIOBROWSERUUID:b840ff39-010a-41f4-b44e-bdb75b8a984c
-#EXTINF:1,Antenne Halle
-http://116.203.69.202/corax_256.mp3
-
-#RADIOBROWSERUUID:304c559f-c65e-4fc5-9484-1b62aa44a5c3
-#EXTINF:1,Antenne Idar-Oberstein
-https://stream.radiogroup.de/antenne-idaroberstein/mp3-192/
-
-#RADIOBROWSERUUID:907834fa-09e0-11ea-a87e-52543be04c81
-#EXTINF:1,ANTENNE INGOLSTADT
-https://stream.laut.fm/antenne-ingolstadt.asx
-
-#RADIOBROWSERUUID:1cf43f0f-09e1-11ea-a87e-52543be04c81
-#EXTINF:1,ANTENNE INGOLSTADT
-https://stream.laut.fm/antenne-ingolstadt.pls
-
-#RADIOBROWSERUUID:56d0383a-0070-4262-915c-ff0f8edab892
-#EXTINF:1,Antenne Kaiserslautern
-https://radiogroup-stream09.radiohost.de/antenne-kaiserslautern_mp3-192
-
-#RADIOBROWSERUUID:2ba67ef6-3454-44fd-b88e-d9fc75770883
-#EXTINF:1,Antenne Kaiserslautern
-https://radiogroup-stream32.radiohost.de/antenne-kaiserslautern_mp3-192
-
-#RADIOBROWSERUUID:6c2f7638-d69f-491c-86b4-82a7135fc74b
-#EXTINF:1,Antenne Koblenz
-https://radiogroup-stream32.radiohost.de//antenne-koblenz_mp3-192
-
-#RADIOBROWSERUUID:434331f5-867e-4fd5-a45b-335c2ffd10c6
-#EXTINF:1,Antenne Koblenz
-https://stream.radiogroup.de/antenne-koblenz/mp3-192/
-
-#RADIOBROWSERUUID:e684c910-c191-43af-8608-ffd14f4a0037
-#EXTINF:1,Antenne Köln
-https://antenne-koeln.stream.laut.fm/antenne-koeln
-
-#RADIOBROWSERUUID:a28a0645-1c63-4acd-8ca3-0e2231cd06bb
-#EXTINF:1,Antenne Landau
-https://stream.radiogroup.de/antenne-landau/mp3-192/
-
-#RADIOBROWSERUUID:86b4e063-502a-11ea-b877-52543be04c81
-#EXTINF:1,Antenne Mainz
-https://antennemainz-live.cast.addradio.de/antennemainz/live/mp3/high
-
-#RADIOBROWSERUUID:957004db-38bc-4424-aff1-372e526e2fff
-#EXTINF:1,Antenne Mainz 
-https://stream.antenne-mainz.de/antennemainz-live/mp3-192?ref=radio-browser
-
-#RADIOBROWSERUUID:222a60e4-c13f-4b5e-bc1b-f592928adbf8
-#EXTINF:1,Antenne MIX24
-https://antenne-mix24.stream.laut.fm/antenne-mix24
-
-#RADIOBROWSERUUID:d8b8531f-2227-4412-b901-569d4072e63c
-#EXTINF:1,Antenne Münster
-http://stream.antennemuenster.de/
 
 #RADIOBROWSERUUID:56ab86b0-29cf-47ba-9926-0826b0cd7de2
 #EXTINF:1,Antenne Münster Deutsch Pop
 https://stream.lokalradio.nrw/4457nc9
 
-#RADIOBROWSERUUID:87880206-47b6-439c-8d4a-364e7ec980dd
-#EXTINF:1,Antenne MV 80er Hitgiganten
-https://regiocast.streamabc.net/regc-antennemv80erhitgig5232379-mp3-192-3296717
-
-#RADIOBROWSERUUID:00ea00ff-b07f-49fd-adaa-c006a24e9e39
-#EXTINF:1,Antenne MV 90er Hitgiganten
-https://regiocast.streamabc.net/regc-antennemv90erhitgig2648557-mp3-192-7526386
-
-#RADIOBROWSERUUID:c1b2086b-8efc-483d-b780-abb5f99da345
-#EXTINF:1,Antenne MV Charts
-https://regiocast.streamabc.net/regc-antennemvcharts8552557-mp3-192-1088678
-
-#RADIOBROWSERUUID:c3a3e6cf-b9e9-11e9-acb2-52543be04c81
-#EXTINF:1,Antenne MV Oldies
-http://streams.antennemv.de/oldies/mp3-192
-
-#RADIOBROWSERUUID:98a0a2e6-c166-11e8-aaf2-52543be04c81
-#EXTINF:1,Antenne MV Oldies & Evergreens
-http://streams.antennemv.de/oldies/mp3-128/streams.antennemv.de/
-
-#RADIOBROWSERUUID:7fe1bf8e-c80e-45c3-a370-cdfe30a001ed
-#EXTINF:1,Antenne MV Schlager-Laune
-https://streams.antennemv.de/amv-schlager/mp3-192/onlineradiobox/
-
 #RADIOBROWSERUUID:fed6f93c-d0f6-4961-8fe5-5da4fab9bc01
 #EXTINF:1,Antenne Niederrhein
 https://antennenr--di--nacs-ais-lgc--05--cdn.cast.addradio.de/antennenr/live/mp3/high
-
-#RADIOBROWSERUUID:961345a7-0601-11e8-ae97-52543be04c81
-#EXTINF:1,Antenne Niedersachsen
-http://stream.antenne.com/antenne-nds/aac-64/stream.antenne.com/
-
-#RADIOBROWSERUUID:9444224b-57a8-4ff4-822d-fadb7fcb14c2
-#EXTINF:1,Antenne niedersachsen
-https://stream.antenne.com/reg01/mp3-192/Web/
-
-#RADIOBROWSERUUID:1e73d859-be59-450f-a27e-23556760519e
-#EXTINF:1,Antenne Niedersachsen
-https://stream.antenne.com/antenne-nds/mp3-192
-
-#RADIOBROWSERUUID:aa901c48-0ed0-4361-a2dc-3f99032c3ac7
-#EXTINF:1,Antenne Niedersachsen - Schützenfest Hits
-https://stream.antenne.com/schuetzenfest/mp3-192/stream.antenne.com
-
-#RADIOBROWSERUUID:99eeea6b-2c75-4b59-89fb-8eafa93fe298
-#EXTINF:1,Antenne Niedersachsen 70er
-https://stream.antenne.com/70er/mp3-192
-
-#RADIOBROWSERUUID:960f3220-0601-11e8-ae97-52543be04c81
-#EXTINF:1,Antenne Niedersachsen 80er
-http://stream.antenne.com/antenne-nds-80er/mp3-192/linux/
-
-#RADIOBROWSERUUID:78b4b114-452a-477b-a13d-ed825a89f8f8
-#EXTINF:1,Antenne Niedersachsen 80er Party
-http://stream.antenne.com/80erparty/mp3-192/linux/
-
-#RADIOBROWSERUUID:964a86f1-0601-11e8-ae97-52543be04c81
-#EXTINF:1,Antenne Niedersachsen 90er
-http://stream.antenne.com/antenne-nds-90er/aac-64/radiosure/
-
-#RADIOBROWSERUUID:96104693-0601-11e8-ae97-52543be04c81
-#EXTINF:1,Antenne Niedersachsen Charts
-http://stream.antenne.com/charts/mp3-192/linux/
-
-#RADIOBROWSERUUID:961b93a7-0601-11e8-ae97-52543be04c81
-#EXTINF:1,Antenne Niedersachsen Deutsch
-http://stream.antenne.com/deutsch/mp3-192/linux/
-
-#RADIOBROWSERUUID:ae9ec3ae-4df3-445b-8b40-020d9bfe8490
-#EXTINF:1,Antenne Niedersachsen Greatest Hits
-http://stream.antenne.com/greatesthits/mp3-192/linux/
-
-#RADIOBROWSERUUID:4c2eada0-6382-46f0-811f-6dc323c4852e
-#EXTINF:1,Antenne Niedersachsen Oldenburg
-https://antnds.streamabc.net/ands-antndsregion1-mp3-192-4798802
-
-#RADIOBROWSERUUID:96104c66-0601-11e8-ae97-52543be04c81
-#EXTINF:1,Antenne Niedersachsen Oldies
-http://stream.antenne.com/oldies/mp3-192/linux/
-
-#RADIOBROWSERUUID:961b96d8-0601-11e8-ae97-52543be04c81
-#EXTINF:1,Antenne Niedersachsen Relax
-http://stream.antenne.com/relax/mp3-192/linux/
-
-#RADIOBROWSERUUID:96104917-0601-11e8-ae97-52543be04c81
-#EXTINF:1,Antenne Niedersachsen X-Mas
-http://stream.antenne.com/antenne-nds-event01/mp3-192/linux/
-
-#RADIOBROWSERUUID:b01fb0a0-8aa8-4668-a0e7-6bb283d32b69
-#EXTINF:1,Antenne Niedersachsen Xmas
-https://stream.antenne.com/xmas/mp3-192/Hoerer
 
 #RADIOBROWSERUUID:b59fc602-b94b-4a70-8eb2-2d022fa8669a
 #EXTINF:1,Antenne Norderney
 https://stream.laut.fm/antenne-norderney
 
-#RADIOBROWSERUUID:6ab145af-21d1-43ff-b144-c6331a4c6c5d
-#EXTINF:1,Antenne NRW
-https://stream.antenne.de/antenne-nrw/stream/aacp
-
-#RADIOBROWSERUUID:c3279e8d-c7b6-4092-9384-209fd03bd8ec
-#EXTINF:1,Antenne NRW
-http://stream.antenne.de/antenne-nrw/stream/aacp
-
-#RADIOBROWSERUUID:7ae0a20f-1db5-4806-aedd-4783de97ca35
-#EXTINF:1,Antenne NRW 70er Hits
-https://stream.antenne.nrw/antenne-nrw-70er-hits/stream/aacp
-
-#RADIOBROWSERUUID:a19050e1-f3c7-4ca5-a12d-26b8360f8122
-#EXTINF:1,Antenne NRW 70er Hits
-http://stream.antenne.nrw/antenne-nrw-70er-hits
-
-#RADIOBROWSERUUID:704bb534-1d01-4394-b321-fdb150d56bc7
-#EXTINF:1,Antenne NRW Karneval
-http://stream.antenne.de/antenne-nrw-karneval/stream/mp3
-
-#RADIOBROWSERUUID:673abda6-dec9-4c97-a17d-04bc5cd7b123
-#EXTINF:1,Antenne NRW Weihnachtshits
-http://stream.antenne.de/antenne-nrw-weihnachts-hits/stream/mp3
-
 #RADIOBROWSERUUID:9b7f9620-4df2-4f17-8800-eeb5232dd207
 #EXTINF:1,Antenne Oldies
 https://antenne-oldies.stream.laut.fm/antenne-oldies
 
-#RADIOBROWSERUUID:3957c76c-0512-4e2f-8492-d409620196fa
-#EXTINF:1,antenne OSTALGIE
-https://stream.antenneostalgie.de/ostalgie/mp3-192/stream.antenneostalgie.de/play.pls
-
 #RADIOBROWSERUUID:d3f1c234-08c7-4d7d-b003-da8ea6448745
 #EXTINF:1,Antenne Ostalgie
 https://stream.antenneostalgie.de/ostalgie/mp3-192/stream.antenneostalgie.de
-
-#RADIOBROWSERUUID:66e29f75-93ad-4e4c-a301-add00001785b
-#EXTINF:1,Antenne Ostalgie
-https://stream.antenneostalgie.de/ostalgie/mp3-192/stream.antenneostalgie.de/
-
-#RADIOBROWSERUUID:fa2c6bc3-e5f1-407c-9800-854f0968e86c
-#EXTINF:1,Antenne Peine
-https://antenne-peine.com/listen/antenne-peine/radio.mp3
-
-#RADIOBROWSERUUID:710cc533-e52d-45dc-a70f-080860cae175
-#EXTINF:1,Antenne Pfalz
-https://stream.radiogroup.de/antenne-pfalz/mp3-192/
-
-#RADIOBROWSERUUID:93db938b-6e88-4272-b076-673ea4afb23c
-#EXTINF:1,Antenne Pirmasens
-https://radiogroup-stream09.radiohost.de/antenne-pirmasens_mp3-192?ref=website&_art=dD0xNzQyNjI5MDk1JmQ9NDUxYzIyYjMzMmExNTkxYzk5ZTU
-
