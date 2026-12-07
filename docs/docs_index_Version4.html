@@ -1,0 +1,1026 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111318">
+  <title>Jellyfin-Clients</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #111318;
+      --surface: #191c23;
+      --surface-hover: #20242d;
+      --border: #2b303a;
+      --text: #f1f2f5;
+      --muted: #9da5b3;
+      --accent: #c084fc;
+      --accent-soft: #33243f;
+      --green: #83d9a8;
+      --yellow: #f0cb75;
+      --radius: 14px;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    button, input, select {
+      font: inherit;
+      color: inherit;
+    }
+
+    button, input, select {
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: var(--surface);
+    }
+
+    button { cursor: pointer; }
+
+    button:hover, select:hover, input:hover {
+      border-color: #525968;
+    }
+
+    button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    a { color: inherit; }
+
+    .wrap {
+      width: min(100% - 32px, 980px);
+      margin: 0 auto;
+    }
+
+    header {
+      border-bottom: 1px solid var(--border);
+    }
+
+    .header-inner {
+      min-height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand {
+      font-size: .98rem;
+      font-weight: 750;
+      letter-spacing: -.025em;
+    }
+
+    .brand span { color: var(--accent); }
+
+    .source-settings {
+      color: var(--muted);
+      font-size: .82rem;
+    }
+
+    .source-settings summary {
+      cursor: pointer;
+      list-style: none;
+    }
+
+    .source-settings summary::-webkit-details-marker { display: none; }
+
+    .source-settings summary::after {
+      content: "＋";
+      margin-left: 7px;
+      color: var(--accent);
+    }
+
+    .source-settings[open] summary::after { content: "−"; }
+
+    .source-form {
+      position: absolute;
+      right: max(16px, calc((100vw - 980px) / 2));
+      z-index: 3;
+      width: min(440px, calc(100vw - 32px));
+      margin-top: 10px;
+      padding: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: 0 12px 32px rgb(0 0 0 / 30%);
+    }
+
+    .source-form label {
+      display: block;
+      margin-bottom: 6px;
+      color: var(--text);
+      font-size: .84rem;
+      font-weight: 650;
+    }
+
+    .source-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .source-row input {
+      flex: 1;
+      min-width: 0;
+      padding: 9px 10px;
+    }
+
+    .source-row button {
+      padding: 8px 12px;
+      background: var(--accent-soft);
+      border-color: var(--accent);
+    }
+
+    .source-help {
+      margin: 8px 0 0;
+      color: var(--muted);
+      font-size: .76rem;
+    }
+
+    main { padding-bottom: 36px; }
+
+    .intro { padding: 34px 0 22px; }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(2rem, 5vw, 2.8rem);
+      line-height: 1.12;
+      letter-spacing: -.045em;
+    }
+
+    .intro p {
+      max-width: 650px;
+      margin: 10px 0 0;
+      color: var(--muted);
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      padding: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+
+    .control label {
+      display: block;
+      margin-bottom: 6px;
+      color: var(--muted);
+      font-size: .77rem;
+      font-weight: 700;
+      letter-spacing: .035em;
+    }
+
+    .control select {
+      width: 100%;
+      min-height: 42px;
+      padding: 8px 10px;
+    }
+
+    .more-filters {
+      margin-top: 10px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+    }
+
+    .more-filters > summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      cursor: pointer;
+      list-style: none;
+      color: var(--muted);
+      font-size: .88rem;
+      font-weight: 650;
+    }
+
+    .more-filters > summary::-webkit-details-marker { display: none; }
+
+    .more-filters > summary::after {
+      content: "＋";
+      color: var(--accent);
+    }
+
+    .more-filters[open] > summary::after { content: "−"; }
+
+    .filter-content {
+      display: grid;
+      gap: 16px;
+      padding: 0 14px 14px;
+    }
+
+    .filter-group-title {
+      display: block;
+      margin-bottom: 7px;
+      color: var(--muted);
+      font-size: .75rem;
+      font-weight: 700;
+      letter-spacing: .045em;
+      text-transform: uppercase;
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .chip {
+      min-height: 34px;
+      padding: 5px 10px;
+      color: var(--muted);
+      border-radius: 999px;
+      font-size: .8rem;
+    }
+
+    .chip[aria-pressed="true"] {
+      color: var(--text);
+      background: var(--accent-soft);
+      border-color: var(--accent);
+    }
+
+    .filter-help {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: .76rem;
+    }
+
+    .filter-footer {
+      display: flex;
+      justify-content: flex-end;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+
+    .clear-button {
+      padding: 7px 10px;
+      color: var(--muted);
+      font-size: .79rem;
+    }
+
+    .notice {
+      margin: 12px 0 0;
+      color: var(--muted);
+      font-size: .79rem;
+    }
+
+    .notice strong { color: var(--yellow); }
+
+    .results-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin: 22px 0 10px;
+      color: var(--muted);
+      font-size: .84rem;
+    }
+
+    .results-head p { margin: 0; }
+    .results-head strong { color: var(--text); }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .card {
+      min-width: 0;
+      padding: 14px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+    }
+
+    .card-heading {
+      display: flex;
+      align-items: flex-start;
+      gap: 11px;
+    }
+
+    .app-icon {
+      display: grid;
+      flex: 0 0 42px;
+      width: 42px;
+      height: 42px;
+      place-items: center;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      background: var(--surface-hover);
+      font-size: 1.25rem;
+    }
+
+    .app-icon img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .app-title {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .app-title h2 {
+      margin: 0;
+      font-size: .98rem;
+      line-height: 1.3;
+    }
+
+    .tagline {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: .81rem;
+      line-height: 1.4;
+    }
+
+    .badges, .features, .ratings, .links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    .badges { margin-top: 11px; }
+    .features { margin-top: 7px; }
+    .ratings { margin-top: 9px; }
+
+    .badge, .feature, .rating {
+      padding: 3px 7px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      color: var(--muted);
+      font-size: .71rem;
+    }
+
+    .feature { background: var(--surface-hover); }
+    .rating.high { color: var(--green); }
+    .rating.mid { color: var(--yellow); }
+
+    .card-bottom {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 9px;
+      margin-top: 11px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+
+    .privacy {
+      color: var(--muted);
+      font-size: .7rem;
+    }
+
+    .privacy.safe { color: var(--green); }
+    .privacy.check { color: var(--yellow); }
+
+    .links {
+      justify-content: flex-end;
+      flex: 0 0 auto;
+    }
+
+    .store-link {
+      padding: 5px 8px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      color: var(--muted);
+      font-size: .72rem;
+      text-decoration: none;
+    }
+
+    .store-link:hover {
+      color: var(--text);
+      border-color: #525968;
+      background: var(--surface-hover);
+    }
+
+    .compat-note {
+      margin: 9px 0 0;
+      color: var(--muted);
+      font-size: .73rem;
+    }
+
+    .empty, .error {
+      grid-column: 1 / -1;
+      padding: 28px 16px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .empty strong {
+      display: block;
+      margin-bottom: 4px;
+      color: var(--text);
+    }
+
+    .footnote {
+      margin-top: 18px;
+      color: var(--muted);
+      font-size: .76rem;
+    }
+
+    code {
+      padding: 1px 5px;
+      border-radius: 5px;
+      background: var(--surface);
+    }
+
+    @media (max-width: 680px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 460px) {
+      .wrap { width: min(100% - 22px, 980px); }
+      .intro { padding-top: 27px; }
+      .controls { padding: 11px; gap: 9px; }
+      .card { padding: 12px; }
+      .card-bottom { align-items: flex-start; flex-direction: column; }
+      .links { justify-content: flex-start; }
+      .source-form { right: 11px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap header-inner">
+      <div class="brand">Jellyfin <span>Clients</span></div>
+
+      <details class="source-settings">
+        <summary>Datenquelle</summary>
+        <form class="source-form" id="sourceForm">
+          <label for="dataUrl">URL zur clients.json</label>
+          <div class="source-row">
+            <input id="dataUrl" type="url" inputmode="url"
+              placeholder="https://example.com/clients.json" required>
+            <button type="submit">Laden</button>
+          </div>
+          <p class="source-help">
+            Standard ist <code>clients.json</code> neben dieser HTML-Datei.
+            Die URL wird in diesem Browser gespeichert.
+          </p>
+        </form>
+      </details>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="intro">
+      <h1>Der passende Client.<br>Ohne langes Suchen.</h1>
+      <p>
+        Wähle Geräte und Funktionen. Sortiere die Ergebnisse anschließend nach
+        Aufgeräumtheit, Nutzbarkeit oder Funktionsumfang.
+      </p>
+    </section>
+
+    <section class="controls" aria-label="Inhalt und Sortierung">
+      <div class="control">
+        <label for="target">Inhalt</label>
+        <select id="target">
+          <option value="all">Alle</option>
+          <option value="music">Musik</option>
+          <option value="video">Filme &amp; Serien</option>
+          <option value="both">Musik und Video</option>
+        </select>
+      </div>
+
+      <div class="control">
+        <label for="order">Reihenfolge</label>
+        <select id="order">
+          <option value="relevance">Passendste zuerst</option>
+          <option value="clean">Aufgeräumteste zuerst</option>
+          <option value="usability">Einfachste Bedienung zuerst</option>
+          <option value="features">Meiste Funktionen zuerst</option>
+          <option value="name">Name A–Z</option>
+        </select>
+      </div>
+    </section>
+
+    <details class="more-filters" id="filterDetails">
+      <summary>
+        <span>Geräte und Funktionen</span>
+        <span id="activeFilterCount">Keine Filter</span>
+      </summary>
+
+      <div class="filter-content">
+        <div>
+          <span class="filter-group-title">Geräte</span>
+          <div class="chips" id="platforms"></div>
+          <p class="filter-help">Bei mehreren Geräten muss der Client alle unterstützen.</p>
+        </div>
+
+        <div>
+          <span class="filter-group-title">Funktionen</span>
+          <div class="chips" id="features"></div>
+          <p class="filter-help">Bei mehreren Funktionen muss der Client alle ausgewählten bieten.</p>
+        </div>
+
+        <div class="filter-footer">
+          <button class="clear-button" id="clearFilters" type="button">Filter zurücksetzen</button>
+        </div>
+      </div>
+    </details>
+
+    <p class="notice">
+      <strong>TV-Hinweis:</strong> Die Kategorie „TV“ bestätigt nicht automatisch
+      die Kompatibilität mit Magenta TV. Bitte die App-Seite prüfen.
+    </p>
+
+    <div class="results-head" aria-live="polite">
+      <p id="count">Lade Clients …</p>
+      <p>Unbekannte Bewertungen werden nicht gewertet.</p>
+    </div>
+
+    <section class="grid" id="results" aria-label="Jellyfin-Clients"></section>
+
+    <p class="footnote">
+      Bewertungen sind redaktionelle Orientierung. Datenschutzangaben bitte beim
+      jeweiligen Anbieter prüfen. Für App-Icons aus Google Play kann in
+      <code>clients.json</code> ein <code>iconUrl</code> hinterlegt werden.
+    </p>
+  </main>
+
+  <script>
+    "use strict";
+
+    const DEFAULT_DATA_URL = "clients.json";
+    const STORAGE_KEY = "jellyfinClientsDataUrl";
+
+    const PLATFORM_NAMES = {
+      ios: "Apple · iPhone / iPad",
+      android: "Android",
+      watchos: "Apple Watch",
+      wearos: "Wear OS",
+      web: "Web",
+      desktop: "Desktop",
+      tv: "TV",
+      vr: "VR / XR",
+      cli: "Terminal",
+      auto: "Auto",
+      console: "Konsole"
+    };
+
+    const FEATURE_NAMES = {
+      music: "Musik",
+      videos: "Filme",
+      series: "Serien",
+      livetv: "Live-TV",
+      seerr: "Seerr",
+      downloads: "Offline",
+      chromecast: "Chromecast",
+      airplay: "AirPlay",
+      carplay: "CarPlay",
+      android_auto: "Android Auto",
+      lyrics: "Lyrics",
+      playlists: "Playlists"
+    };
+
+    const STORE_NAMES = {
+      ios: "App Store",
+      android: "Google Play",
+      fdroid: "F-Droid",
+      github: "Projekt",
+      web: "Web"
+    };
+
+    const TARGET_NAMES = {
+      music: "Musik",
+      video: "Video",
+      both: "Musik & Video"
+    };
+
+    const LEVELS = { low: 1, mid: 2, high: 3 };
+    const LEVEL_NAMES = { low: "Niedrig", mid: "Mittel", high: "Hoch" };
+
+    const state = {
+      apps: [],
+      platforms: new Set(),
+      features: new Set(),
+      target: "all",
+      order: "relevance"
+    };
+
+    const platformContainer = document.getElementById("platforms");
+    const featureContainer = document.getElementById("features");
+    const resultsContainer = document.getElementById("results");
+    const dataUrlInput = document.getElementById("dataUrl");
+
+    function initialDataUrl() {
+      const params = new URLSearchParams(location.search);
+      const queryUrl = params.get("data");
+
+      if (queryUrl) return queryUrl;
+
+      try {
+        return localStorage.getItem(STORAGE_KEY) || DEFAULT_DATA_URL;
+      } catch {
+        return DEFAULT_DATA_URL;
+      }
+    }
+
+    dataUrlInput.value = initialDataUrl();
+
+    function addChip(container, label, value, selected, update) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "chip";
+      button.textContent = label;
+      button.setAttribute("aria-pressed", String(selected.has(value)));
+
+      button.addEventListener("click", () => {
+        if (selected.has(value)) selected.delete(value);
+        else selected.add(value);
+
+        button.setAttribute("aria-pressed", String(selected.has(value)));
+        update();
+      });
+
+      container.appendChild(button);
+    }
+
+    function buildFilters(data = {}) {
+      platformContainer.replaceChildren();
+      featureContainer.replaceChildren();
+
+      const platforms = { ...PLATFORM_NAMES, ...(data.platforms || {}) };
+      const features = { ...FEATURE_NAMES, ...(data.featureLabels || {}) };
+
+      Object.entries(platforms).forEach(([key, label]) => {
+        addChip(platformContainer, label, key, state.platforms, render);
+      });
+
+      Object.entries(features).forEach(([key, label]) => {
+        addChip(featureContainer, label, key, state.features, render);
+      });
+    }
+
+    function matchesApp(app) {
+      const appPlatforms = app.platforms || [];
+      const appFeatures = app.features || {};
+
+      const matchesPlatforms = [...state.platforms]
+        .every(platform => appPlatforms.includes(platform));
+
+      const matchesFeatures = [...state.features]
+        .every(feature => appFeatures[feature] === true);
+
+      const matchesTarget =
+        state.target === "all" ||
+        app.targetSystem === "both" ||
+        app.targetSystem === state.target;
+
+      return matchesPlatforms && matchesFeatures && matchesTarget;
+    }
+
+    function score(app, key) {
+      return LEVELS[app.ratings?.[key]] || 0;
+    }
+
+    function relevance(app) {
+      let value = 0;
+
+      for (const platform of state.platforms) {
+        if (app.platforms?.includes(platform)) value += 3;
+      }
+
+      for (const feature of state.features) {
+        if (app.features?.[feature]) value += 2;
+      }
+
+      return value + score(app, "usability");
+    }
+
+    function getApps() {
+      const apps = state.apps.filter(matchesApp);
+
+      apps.sort((a, b) => {
+        if (state.order === "name") {
+          return a.name.localeCompare(b.name, "de");
+        }
+
+        if (state.order === "clean") {
+          return score(b, "clean") - score(a, "clean") ||
+            a.name.localeCompare(b.name, "de");
+        }
+
+        if (state.order === "usability") {
+          return score(b, "usability") - score(a, "usability") ||
+            a.name.localeCompare(b.name, "de");
+        }
+
+        if (state.order === "features") {
+          return score(b, "features") - score(a, "features") ||
+            a.name.localeCompare(b.name, "de");
+        }
+
+        return relevance(b) - relevance(a) ||
+          a.name.localeCompare(b.name, "de");
+      });
+
+      return apps;
+    }
+
+    function appendText(parent, tag, className, text) {
+      const element = document.createElement(tag);
+      if (className) element.className = className;
+      element.textContent = text;
+      parent.appendChild(element);
+      return element;
+    }
+
+    function appleAppId(app) {
+      const storeUrl = app.stores?.ios || "";
+      const match = storeUrl.match(/id([0-9]+)/i);
+      return match ? match[1] : null;
+    }
+
+    const iconCache = new Map();
+
+    async function getIconUrl(app) {
+      if (app.iconUrl) return app.iconUrl;
+      if (iconCache.has(app.id)) return iconCache.get(app.id);
+
+      const id = appleAppId(app);
+      if (!id) {
+        iconCache.set(app.id, null);
+        return null;
+      }
+
+      try {
+        const response = await fetch(
+          `https://itunes.apple.com/lookup?id=${encodeURIComponent(id)}`
+        );
+
+        if (!response.ok) throw new Error("App Store lookup failed");
+
+        const data = await response.json();
+        const artwork = data.results?.[0]?.artworkUrl512 ||
+          data.results?.[0]?.artworkUrl100 ||
+          null;
+
+        iconCache.set(app.id, artwork);
+        return artwork;
+      } catch {
+        iconCache.set(app.id, null);
+        return null;
+      }
+    }
+
+    function addAppIcon(container, app) {
+      const icon = document.createElement("div");
+      icon.className = "app-icon";
+      icon.setAttribute("aria-hidden", "true");
+      icon.textContent = app.iconFallback || "📦";
+
+      getIconUrl(app).then(url => {
+        if (!url || !icon.isConnected) return;
+
+        const image = document.createElement("img");
+        image.src = url;
+        image.alt = "";
+        image.loading = "lazy";
+        image.onerror = () => {
+          image.remove();
+          icon.textContent = app.iconFallback || "📦";
+        };
+
+        icon.replaceChildren(image);
+      });
+
+      container.appendChild(icon);
+    }
+
+    function makeCard(app) {
+      const card = document.createElement("article");
+      card.className = "card";
+
+      const heading = document.createElement("div");
+      heading.className = "card-heading";
+      addAppIcon(heading, app);
+
+      const title = document.createElement("div");
+      title.className = "app-title";
+      appendText(title, "h2", "", app.name);
+      appendText(title, "p", "tagline", app.tagline || "Keine Beschreibung vorhanden.");
+      heading.appendChild(title);
+
+      card.appendChild(heading);
+
+      const platforms = document.createElement("div");
+      platforms.className = "badges";
+
+      (app.platforms || []).forEach(platform => {
+        appendText(
+          platforms,
+          "span",
+          "badge",
+          PLATFORM_NAMES[platform] || platform
+        );
+      });
+
+      card.appendChild(platforms);
+
+      const features = document.createElement("div");
+      features.className = "features";
+
+      Object.entries(app.features || {}).forEach(([feature, enabled]) => {
+        if (enabled) {
+          appendText(
+            features,
+            "span",
+            "feature",
+            FEATURE_NAMES[feature] || feature
+          );
+        }
+      });
+
+      if (features.childElementCount) card.appendChild(features);
+
+      const ratings = document.createElement("div");
+      ratings.className = "ratings";
+
+      [
+        ["usability", "Nutzbarkeit"],
+        ["clean", "Aufgeräumtheit"],
+        ["features", "Umfang"]
+      ].forEach(([key, label]) => {
+        const value = app.ratings?.[key];
+        if (!LEVELS[value]) return;
+
+        appendText(
+          ratings,
+          "span",
+          `rating ${value}`,
+          `${label}: ${LEVEL_NAMES[value]}`
+        );
+      });
+
+      if (ratings.childElementCount) card.appendChild(ratings);
+
+      if ((app.platforms || []).includes("tv")) {
+        appendText(
+          card,
+          "p",
+          "compat-note",
+          "Magenta-TV-Unterstützung bitte beim Anbieter prüfen."
+        );
+      }
+
+      const bottom = document.createElement("div");
+      bottom.className = "card-bottom";
+
+      const privacy = app.privacy || "unknown";
+      const privacyLabel = privacy === "safe"
+        ? "Offiziell / Open Source"
+        : privacy === "check"
+          ? "Datenschutz prüfen"
+          : "Datenschutz unbekannt";
+      const privacyClass = privacy === "safe"
+        ? "privacy safe"
+        : privacy === "check"
+          ? "privacy check"
+          : "privacy";
+
+      appendText(bottom, "span", privacyClass, privacyLabel);
+
+      const links = document.createElement("div");
+      links.className = "links";
+
+      Object.entries(app.stores || {}).forEach(([key, url]) => {
+        if (typeof url !== "string" || !/^https?:\/\//i.test(url)) return;
+
+        const link = document.createElement("a");
+        link.className = "store-link";
+        link.href = url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = STORE_NAMES[key] || key;
+        links.appendChild(link);
+      });
+
+      bottom.appendChild(links);
+      card.appendChild(bottom);
+
+      return card;
+    }
+
+    function updateFilterCount() {
+      const count = state.platforms.size + state.features.size;
+      document.getElementById("activeFilterCount").textContent =
+        count === 0 ? "Keine Filter" : `${count} aktiv`;
+    }
+
+    function render() {
+      updateFilterCount();
+      if (!state.apps.length) return;
+
+      const apps = getApps();
+      document.getElementById("count").innerHTML =
+        `<strong>${apps.length}</strong> Clients`;
+
+      if (!apps.length) {
+        const empty = document.createElement("div");
+        empty.className = "empty";
+        appendText(empty, "strong", "", "Keine passenden Clients.");
+        appendText(
+          empty,
+          "span",
+          "",
+          "Entferne einen Geräte- oder Funktionsfilter. Bei mehreren Geräten müssen die Clients alle ausgewählten Plattformen unterstützen."
+        );
+        resultsContainer.replaceChildren(empty);
+        return;
+      }
+
+      const content = document.createDocumentFragment();
+      apps.forEach(app => content.appendChild(makeCard(app)));
+      resultsContainer.replaceChildren(content);
+    }
+
+    async function loadData(url) {
+      const cleanedUrl = url.trim();
+      if (!cleanedUrl) throw new Error("Bitte eine URL zur JSON-Datei eingeben.");
+
+      document.getElementById("count").textContent = "Lade Clients …";
+      resultsContainer.replaceChildren();
+
+      const response = await fetch(cleanedUrl, { cache: "no-cache" });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+      const data = await response.json();
+      if (!Array.isArray(data.apps)) {
+        throw new Error("Die JSON-Datei enthält kein apps-Array.");
+      }
+
+      state.apps = data.apps;
+      buildFilters(data);
+      render();
+    }
+
+    document.getElementById("order").addEventListener("change", event => {
+      state.order = event.target.value;
+      render();
+    });
+
+    document.getElementById("target").addEventListener("change", event => {
+      state.target = event.target.value;
+      render();
+    });
+
+    document.getElementById("clearFilters").addEventListener("click", () => {
+      state.platforms.clear();
+      state.features.clear();
+      state.target = "all";
+      document.getElementById("target").value = "all";
+      buildFilters();
+      render();
+    });
+
+    document.getElementById("sourceForm").addEventListener("submit", async event => {
+      event.preventDefault();
+
+      const url = dataUrlInput.value.trim();
+
+      try {
+        await loadData(url);
+        try {
+          localStorage.setItem(STORAGE_KEY, url);
+        } catch {
+          // Die Datenquelle bleibt für diese Sitzung nutzbar, auch ohne localStorage.
+        }
+        document.querySelector(".source-settings").open = false;
+      } catch (error) {
+        document.getElementById("count").textContent = "Daten konnten nicht geladen werden.";
+        const message = document.createElement("div");
+        message.className = "error";
+        message.textContent =
+          `${error.message}. Bei externen URLs muss der Server CORS-Anfragen erlauben.`;
+        resultsContainer.replaceChildren(message);
+      }
+    });
+
+    loadData(dataUrlInput.value).catch(error => {
+      document.getElementById("count").textContent = "Daten konnten nicht geladen werden.";
+      const message = document.createElement("div");
+      message.className = "error";
+      message.textContent =
+        `${error.message}. Prüfe die URL und ob der Server CORS-Anfragen erlaubt.`;
+      resultsContainer.replaceChildren(message);
+    });
+  </script>
+</body>
+</html>
