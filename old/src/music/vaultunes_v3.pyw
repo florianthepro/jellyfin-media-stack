@@ -1,4 +1,9 @@
 #!/usr/bin/env python3
+
+#ToDo:
+#okay auch pause stop resume für jobs im submenü und pause all usw oben) und btw wenn man job löscht fragen ob auch profildaten (tools/florian löschen oder nur job und wenn job löschen heißt dann token weg(final ist dann nur datn da) und entsprechend anders in downloads usw darstellen (weiterhin aber im export dabei) und denk dran diese neue version wird final werden also sollte sauber stable sein
+#
+
 """
 Vaultune 6.1 — Final Minimal Music Downloader
 """
