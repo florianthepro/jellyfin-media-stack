@@ -1,20 +1,34 @@
 #!/usr/bin/env python3
 """
-Vaultune 12.0 — Music Downloader + Library Organizer + Jellyfin Sync
-Final: Jellyfin-Scan mit Coalescing vor Playlist-Update, CLI-`update`,
-scan_per_download, vollständige GUI. Debian + Windows, GUI + CLI.
+Vaultune 13.0 — Final
+Setup-Wizard (CLI), vereinfachte GUI, direktes Cron-Management,
+Jellyfin-Scan mit Coalescing, Picard-Naming.
+Debian + Windows, GUI + CLI.
+
+Start:
+ - chmod +x Vaultune.py
+ - ./Vaultune.py
+
+CLI:
+ - GUI: ./Vaultune.py (oder Doppelklick)
+ - Setup erneut: ./Vaultune.py --setup
+ - Cron-Update (wie vom Cronjob aufgerufen): ./Vaultune.py update --all
+ - Nur Sync: ./Vaultune.py sync alice
+ - Nur Export: ./Vaultune.py export alice --music-root /mnt/music
+ - CLI-Hilfe: ./Vaultune.py --help
 """
-import argparse, json, os, queue, re, shutil, subprocess, sys, threading, time
+import argparse, json, os, re, shutil, subprocess, sys, threading, time
 import urllib.request, urllib.parse, urllib.error, uuid
 from pathlib import Path
 
-APP_NAME, VERSION = "Vaultune", "12.0"
-ACCENT, BG_MAIN, BG_SIDE, BG_CARD = "#0D9488", "#F8FAFC", "#0F172A", "#FFFFFF"
+APP_NAME, VERSION = "Vaultune", "13.0"
+ACCENT, BG_MAIN, BG_SIDE = "#0D9488", "#F8FAFC", "#0F172A"
 TEXT_DARK, TEXT_MUTED = "#0F172A", "#64748B"
 AUDIO_EXTS = {".m4a", ".mp3", ".flac", ".ogg", ".opus", ".wav", ".aac"}
 CREATE_NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0
 VTAG_KEY = "comment"
 VTAG_RE = re.compile(r"\[VAULTUNE:(\w+)\]")
+VAULTUNE_CRON_MARKER = "# VAULTUNE_CRON"
 
 HOME = Path.home()
 CONFIG_DIR = (Path(os.environ.get("APPDATA", HOME)) if sys.platform == "win32"
@@ -26,10 +40,8 @@ TEMP_DIR = DATA_DIR / "tmp"
 for d in (CONFIG_DIR, DATA_DIR, DOWNLOADS_DIR, TEMP_DIR):
     d.mkdir(parents=True, exist_ok=True)
 
-# ---------- Helpers ----------
-def hidden_popen(cmd, **kw):
-    if sys.platform == "win32": kw.setdefault("creationflags", CREATE_NO_WINDOW)
-    return subprocess.Popen(cmd, **kw)
+# ---------- Basic helpers ----------
+def which(name): return shutil.which(name)
 
 def run_cmd(cmd, timeout=60):
     try:
@@ -38,6 +50,31 @@ def run_cmd(cmd, timeout=60):
         return r.returncode, r.stdout.strip(), r.stderr.strip()
     except FileNotFoundError: return 127, "", f"Befehl nicht gefunden: {cmd[0]}"
     except Exception as e: return 1, "", str(e)
+
+def hidden_popen(cmd, **kw):
+    if sys.platform == "win32": kw.setdefault("creationflags", CREATE_NO_WINDOW)
+    return subprocess.Popen(cmd, **kw)
+
+def tool_installed(name):
+    try:
+        r = subprocess.run([sys.executable, "-m", "pip", "show", name],
+                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                           text=True, timeout=10,
+                           creationflags=CREATE_NO_WINDOW if sys.platform == "win32" else 0)
+        return r.returncode == 0
+    except Exception: return False
+
+def ffprobe_available(): return which("ffprobe") is not None
+def ffmpeg_available(): return which("ffmpeg") is not None
+def picard_available(): return which("picard") or which("MusicBrainzPicard") is not None
+
+def open_in_picard(path):
+    p = which("picard") or which("MusicBrainzPicard")
+    if not p: return False, "MusicBrainz Picard nicht gefunden."
+    try:
+        subprocess.Popen([p, str(path)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return True, "Picard geöffnet."
+    except Exception as e: return False, str(e)
 
 def sanitize(name, maxlen=80):
     if not name: return "Unknown"
@@ -64,28 +101,81 @@ def detect_source(url):
     if "soundcloud.com" in u: return "soundcloud"
     return None
 
-def which(name): return shutil.which(name)
-
-def tool_installed(name):
+def _has_tkinter():
     try:
-        r = subprocess.run([sys.executable, "-m", "pip", "show", name],
-                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                           text=True, timeout=10,
-                           creationflags=CREATE_NO_WINDOW if sys.platform == "win32" else 0)
+        r = subprocess.run([sys.executable, "-c", "import tkinter"],
+                           capture_output=True, timeout=10)
         return r.returncode == 0
-    except Exception: return False
+    except Exception:
+        return False
 
-def ffprobe_available(): return which("ffprobe") is not None
-def ffmpeg_available(): return which("ffmpeg") is not None
-def picard_available(): return which("picard") or which("MusicBrainzPicard") is not None
-
-def open_in_picard(path):
-    p = which("picard") or which("MusicBrainzPicard")
-    if not p: return False, "MusicBrainz Picard nicht gefunden."
+def _apt_install(*packages):
+    if not packages: return True
+    if not which("apt-get"): return False
+    cmd = ["apt-get", "install", "-y"] + list(packages)
+    if os.geteuid() != 0:
+        if which("pkexec"): cmd = ["pkexec"] + cmd
+        elif which("sudo"): cmd = ["sudo"] + cmd
+        else: return False
     try:
-        subprocess.Popen([p, str(path)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        return True, "Picard geöffnet."
-    except Exception as e: return False, str(e)
+        r = subprocess.run(cmd, timeout=600)
+        return r.returncode == 0
+    except Exception:
+        return False
+
+def _ask(prompt, default="", valid=None):
+    while True:
+        suffix = f" [{default}]" if default else ""
+        try:
+            ans = input(f"  {prompt}{suffix}: ").strip()
+        except EOFError:
+            return default
+        if not ans: ans = default
+        if valid and ans not in valid:
+            print(f"    ✗ Ungültig. Erlaubt: {', '.join(sorted(valid))}")
+            continue
+        return ans
+
+# ---------- Crontab helpers ----------
+def _get_crontab():
+    try:
+        r = subprocess.run(["crontab", "-l"], capture_output=True, text=True, timeout=10)
+        return r.stdout if r.returncode == 0 else ""
+    except Exception:
+        return ""
+
+def _set_crontab(content):
+    try:
+        r = subprocess.run(["crontab", "-"], input=content, text=True,
+                           capture_output=True, timeout=10)
+        return r.returncode == 0
+    except Exception:
+        return False
+
+def _install_cron(line):
+    existing = _get_crontab()
+    lines = [l for l in existing.splitlines()
+             if VAULTUNE_CRON_MARKER not in l and "Vaultune" not in l and "Vaultune.py update" not in l]
+    lines.append(f"{line} {VAULTUNE_CRON_MARKER}")
+    return _set_crontab("\n".join(lines) + "\n")
+
+def _remove_cron():
+    existing = _get_crontab()
+    if not existing: return True
+    lines = [l for l in existing.splitlines()
+             if VAULTUNE_CRON_MARKER not in l and "Vaultune.py update" not in l]
+    return _set_crontab("\n".join(lines) + "\n")
+
+def _current_cron():
+    for l in _get_crontab().splitlines():
+        if VAULTUNE_CRON_MARKER in l:
+            return l.replace(VAULTUNE_CRON_MARKER, "").strip()
+    return ""
+
+def _build_cron_line(hour, minute):
+    script = Path(__file__).resolve()
+    log_path = DATA_DIR / "cron.log"
+    return f"{minute} {hour} * * * {sys.executable} {script} update --all >> {log_path} 2>&1"
 
 # ---------- Metadata + Tagging ----------
 _META_CACHE = {}
@@ -208,7 +298,7 @@ def list_tracks(source, url, cookies=""):
     if source == "spotify": return list_tracks_spotdl(url, cookies)
     return None, "Apple: kein Listing ohne Token"
 
-# ---------- Jellyfin Client (with scan support) ----------
+# ---------- Jellyfin Client ----------
 class JellyfinClient:
     def __init__(self, url, api_key):
         self.url = url.rstrip("/"); self.api_key = api_key.strip()
@@ -276,7 +366,6 @@ class JellyfinClient:
                 return mapping
 
     def is_scan_running(self):
-        """Prüft ob ein Library-Scan läuft."""
         try:
             tasks = self._req("GET", "/ScheduledTasks", timeout=10) or []
             for t in tasks:
@@ -291,7 +380,6 @@ class JellyfinClient:
             return False
 
     def trigger_library_scan(self):
-        """Triggert einen Library-Scan (nur wenn keiner läuft)."""
         try:
             self._req("POST", "/Library/Refresh", timeout=15)
             return True
@@ -299,7 +387,6 @@ class JellyfinClient:
             return False
 
     def scan_progress(self):
-        """Gibt (is_running, progress_pct, task_name) zurück."""
         try:
             tasks = self._req("GET", "/ScheduledTasks", timeout=10) or []
             for t in tasks:
@@ -313,48 +400,41 @@ class JellyfinClient:
         except Exception:
             return False, None, ""
 
-# ---------- Jellyfin Scan Service (mit Coalescing) ----------
 class JellyfinScanService:
-    """Koordiniert Library-Scans: prüft ob schon läuft, wartet sauber."""
     def __init__(self, client, log=print):
-        self.client = client
-        self.log = log
+        self.client = client; self.log = log
         self._lock = threading.Lock()
         self._scan_in_progress = False
 
     def scan_and_wait(self, timeout=300):
-        """Triggert Scan (falls nicht laufend) und wartet auf Fertigstellung."""
         with self._lock:
             if self._scan_in_progress:
-                self.log("ℹ Scan läuft bereits im Hintergrund")
+                self.log("ℹ Scan läuft bereits")
             running = self.client.is_scan_running()
             if running:
                 self.log("ℹ Library-Scan läuft bereits — warte…")
             else:
-                ok = self.client.trigger_library_scan()
-                if not ok:
-                    self.log("✗ Scan konnte nicht getriggert werden")
+                if not self.client.trigger_library_scan():
+                    self.log("✗ Scan konnte nicht gestartet werden")
                     return False
                 self.log("→ Library-Scan gestartet")
                 time.sleep(1.5)
             self._scan_in_progress = True
-
-        start = time.time()
-        last_log = 0
+        start = time.time(); last_log = 0
         while time.time() - start < timeout:
             time.sleep(2)
             running, pct, name = self.client.scan_progress()
             if not running:
-                self.log(f"✓ Library-Scan abgeschlossen ({time.time()-start:.0f}s)")
+                self.log(f"✓ Scan fertig ({time.time()-start:.0f}s)")
                 with self._lock: self._scan_in_progress = False
                 return True
             if time.time() - last_log > 15:
                 if pct is not None:
-                    self.log(f"⏳ Scan läuft: {pct:.0f}% ({name})")
+                    self.log(f"⏳ Scan: {pct:.0f}% ({name})")
                 else:
                     self.log(f"⏳ Scan läuft ({time.time()-start:.0f}s)")
                 last_log = time.time()
-        self.log(f"⚠ Scan-Timeout nach {timeout}s — fahre fort")
+        self.log(f"⚠ Scan-Timeout nach {timeout}s")
         with self._lock: self._scan_in_progress = False
         return False
 
@@ -436,11 +516,14 @@ class Config:
                 "jellyfin_url": "", "jellyfin_api_key": "",
                 "jellyfin_user_map": {},
                 "on_track_removed": "keep_file",
-                "manual_file_action": "ask",
+                "manual_file_action": "keep",
                 "scan_after_download": True,
                 "jellyfin_after_scan": True,
                 "scan_timeout": 300,
                 "scan_per_download": False,
+                "opt_mediathek": True,
+                "opt_playlists": True,
+                "opt_check": False,
             },
         }
         self.load()
@@ -454,7 +537,9 @@ class Config:
                 for k, v in [("jellyfin_user_map", {}), ("scan_after_download", True),
                              ("jellyfin_after_scan", True), ("scan_timeout", 300),
                              ("scan_per_download", False), ("on_track_removed", "keep_file"),
-                             ("manual_file_action", "ask")]:
+                             ("manual_file_action", "keep"),
+                             ("opt_mediathek", True), ("opt_playlists", True),
+                             ("opt_check", False)]:
                     self.data["settings"].setdefault(k, v)
             except Exception: pass
 
@@ -518,7 +603,166 @@ class Config:
                                    "account": account, "url": url, "auto": False})
             self.save()
 
-# ---------- Task ----------
+# ---------- Setup Wizard ----------
+def needs_setup(cfg):
+    return (not cfg.users or not cfg.settings.get("music_root"))
+
+def _install_missing_tools():
+    print("  Prüfe Abhängigkeiten…")
+    apt_packages = []
+    if not _has_tkinter(): apt_packages.append("python3-tk")
+    if not ffmpeg_available(): apt_packages.append("ffmpeg")
+    if apt_packages:
+        print(f"  → apt-get install: {' '.join(apt_packages)}")
+        if _apt_install(*apt_packages):
+            print("  ✓ apt-Pakete installiert")
+        else:
+            print("  ⚠ apt fehlgeschlagen — bitte manuell:")
+            print(f"     sudo apt-get install {' '.join(apt_packages)}")
+    pip_missing = [p for p in ("gamdl", "spotdl", "yt-dlp") if not tool_installed(p)]
+    if pip_missing:
+        print(f"  → pip install: {' '.join(pip_missing)}")
+        for p in pip_missing:
+            rc, _, err = run_cmd([sys.executable, "-m", "pip", "install",
+                                  "--upgrade", "--user", p], timeout=600)
+            if rc != 0:
+                rc, _, err = run_cmd([sys.executable, "-m", "pip", "install",
+                                      "--upgrade", p], timeout=600)
+            if rc == 0: print(f"  ✓ {p}")
+            else: print(f"  ⚠ {p}: {(err or '')[:80]}")
+    if not ffmpeg_available():
+        print("  ⚠ ffmpeg/ffprobe nicht gefunden — Audio-Konvertierung scheitert.")
+    else:
+        print("  ✓ ffmpeg vorhanden")
+
+def first_run_setup(cfg):
+    print("=" * 64)
+    print(f"  {APP_NAME} {VERSION} — Ersteinrichtung")
+    print("=" * 64)
+    print()
+
+    print("→ Schritt 1/7: Abhängigkeiten installieren")
+    _install_missing_tools()
+    print()
+
+    print("→ Schritt 2/7: Musik-Zielordner")
+    default_music = str(HOME / "Music" / APP_NAME / "library")
+    music_root = _ask("Musik-Zielordner", default_music)
+    try: Path(music_root).mkdir(parents=True, exist_ok=True)
+    except Exception as e: print(f"  ⚠ {e}")
+    cfg.settings["music_root"] = music_root
+    print(f"  ✓ {music_root}")
+    print()
+
+    print("→ Schritt 3/7: Playlist-Zielordner (Enter = wie Musik)")
+    playlist_root = _ask("Playlist-Zielordner", music_root)
+    try: Path(playlist_root).mkdir(parents=True, exist_ok=True)
+    except Exception as e: print(f"  ⚠ {e}")
+    cfg.settings["playlist_root"] = playlist_root
+    print(f"  ✓ {playlist_root}")
+    print()
+
+    print("→ Schritt 4/7: Standardverhalten")
+    print()
+    print("  Manuelle Dateien (nicht von Vaultune geladen):")
+    print("    keep = behalten + taggen (empfohlen)")
+    print("    move_removed = nach _removed/")
+    print("    delete = löschen")
+    print("    ask = jedes Mal fragen")
+    print("    ignore = ignorieren")
+    mfa = _ask("Aktion", "keep",
+               valid={"keep", "move_removed", "delete", "ask", "ignore"})
+    cfg.settings["manual_file_action"] = mfa
+    print()
+    print("  Entfernte Titel (aus Playlist gelöscht):")
+    print("    keep_file = Datei behalten (empfohlen)")
+    print("    move_removed = nach _removed/")
+    print("    delete = löschen")
+    otr = _ask("Aktion", "keep_file",
+               valid={"keep_file", "move_removed", "delete"})
+    cfg.settings["on_track_removed"] = otr
+    print()
+
+    print("→ Schritt 5/7: Jellyfin (optional, Enter = überspringen)")
+    jf_url = _ask("Server-URL (z.B. http://127.0.0.1:8096)", "")
+    if jf_url:
+        jf_key = _ask("API-Key", "")
+        if jf_key:
+            cfg.settings["jellyfin_url"] = jf_url
+            cfg.settings["jellyfin_api_key"] = jf_key
+            print("  ✓ Jellyfin konfiguriert")
+            print("  User-Mapping später in GUI (Tab 'Jellyfin')")
+        else:
+            print("  ⚠ Kein API-Key — übersprungen")
+    else:
+        print("  ℹ Jellyfin übersprungen")
+    print()
+
+    print("→ Schritt 6/7: Erster Vaultune-Nutzer (erforderlich)")
+    while True:
+        uname = _ask("Nutzer-Name", "user").strip()
+        if uname: break
+        print("  ✗ Name darf nicht leer sein.")
+    u = cfg.add_user(uname)
+    print(f"  ✓ Nutzer '{uname}' angelegt")
+    sp_user = _ask("Spotify-Username (optional, Enter = leer)", "")
+    if sp_user:
+        u["spotify_username"] = sp_user
+        print(f"  ✓ Spotify-Username: {sp_user}")
+    print()
+    print("  Hinweis: Accounts, Mediatheken und Playlists können danach in der")
+    print("  GUI (Tab 'Nutzer') oder per CLI (add-user) hinzugefügt werden.")
+    print()
+
+    print("→ Schritt 7/7: Automatischer Cronjob (optional)")
+    print("  Täglich automatisch 'update --all' ausführen?")
+    choice = _ask("Cronjob einrichten? (j/n)", "n",
+                  valid={"j", "n", "J", "N", "y", "Y"}).lower()
+    if choice in ("j", "y"):
+        hour = _ask("Stunde (0-23)", "4")
+        minute = _ask("Minute (0-59)", "0")
+        try:
+            h, m = int(hour), int(minute)
+            if not (0 <= h <= 23 and 0 <= m <= 59): raise ValueError()
+            line = _build_cron_line(h, m)
+            if _install_cron(line):
+                print(f"  ✓ Cronjob installiert: {m} {h} * * *")
+            else:
+                print("  ⚠ Cronjob konnte nicht installiert werden")
+        except ValueError:
+            print("  ⚠ Ungültige Zeit")
+    else:
+        print("  ℹ Cronjob übersprungen (in Einstellungen → Cron konfigurierbar)")
+    print()
+
+    cfg.save()
+    print("=" * 64)
+    print("  ✓ Einrichtung abgeschlossen!")
+    print("=" * 64)
+    print()
+    print("  Nächste Schritte:")
+    print(f"    - GUI: {Path(__file__).name} (ohne Argumente)")
+    print(f"    - Accounts/Playlists in GUI (Tab 'Nutzer') oder CLI hinzufügen")
+    print()
+
+def _open_terminal_for_setup():
+    script = os.path.abspath(__file__)
+    cmds = [
+        ["gnome-terminal", "--wait", "--", sys.executable, script, "--setup"],
+        ["konsole", "--hold", "-e", sys.executable, script, "--setup"],
+        ["xfce4-terminal", "-x", sys.executable, script, "--setup"],
+        ["xterm", "-e", f"{sys.executable} {script} --setup"],
+    ]
+    for cmd in cmds:
+        if which(cmd[0]):
+            try:
+                subprocess.Popen(cmd)
+                return True
+            except Exception:
+                continue
+    return False
+
+# ---------- Task + DownloadManager ----------
 class Task:
     def __init__(self, user, source, kind, name, url, account_label="", fmt="mp3"):
         self.id = str(uuid.uuid4())[:8]
@@ -534,7 +778,6 @@ class Task:
         elif self.source == "spotify":
             self.cookies = cfg.account_value(self.user, "spotify", self.account_label)
 
-# ---------- DownloadManager ----------
 class DownloadManager:
     def __init__(self, cfg, on_update=None, on_log=None, on_done=None):
         self.cfg = cfg; self.tasks = []; self.current = None; self.proc = None
@@ -672,7 +915,7 @@ def handle_removed_tracks(cfg, user_name, key, removed_tracks, log=print):
         if not hit:
             log(f"  ⚠ Entfernt: '{tname}' (Datei nicht gefunden)"); continue
         if action == "keep_file":
-            log(f"  ℹ Entfernt aus Playlist, Datei bleibt: {hit.name}")
+            log(f"  ℹ Entfernt, Datei bleibt: {hit.name}")
         elif action == "move_removed":
             rd = music_user_dir / "_removed"; rd.mkdir(exist_ok=True)
             try: shutil.move(str(hit), str(rd / hit.name)); log(f"  → {hit.name} → _removed/")
@@ -691,12 +934,12 @@ def handle_manual_files(cfg, user_name, music_user_dir, log=print, gui_callback=
     log(f"ℹ {len(manual)} manuelle Datei(en) in {music_user_dir}")
     for f in manual[:50]: log(f"  - {f.name}")
     if len(manual) > 50: log(f"  … und {len(manual) - 50} weitere")
-    action = cfg.settings.get("manual_file_action", "ask")
+    action = cfg.settings.get("manual_file_action", "keep")
     if action == "ask":
         action = gui_callback(manual) if gui_callback else "keep"
     if action == "keep":
         for f in manual: write_vaultune_tag(f, "manual")
-        log(f"✓ {len(manual)} Datei(en) getaggt als [VAULTUNE:manual]")
+        log(f"✓ {len(manual)} Datei(en) getaggt")
     elif action == "delete":
         for f in manual:
             try: f.unlink()
@@ -731,11 +974,9 @@ def check_user_updates(cfg, user_name, log=print, handle_removals=True):
             log(f"🔄 {kind} '{name}' geändert ({len(titles)} Titel)")
             if old_tracks and handle_removals:
                 removed = list(set(old_tracks) - set(titles))
-                added = list(set(titles) - set(old_tracks))
                 if removed:
-                    log(f"  ➖ {len(removed)} entfernt, behandle…")
+                    log(f"  ➖ {len(removed)} entfernt")
                     handle_removed_tracks(cfg, user_name, key, removed, log)
-                if added: log(f"  ➕ {len(added)} neu")
             hashes[key] = h
             last_tracks[key] = list(titles)
             changed = True
@@ -767,7 +1008,6 @@ def organize_and_export(cfg, user_names, music_root, playlist_root,
     map_play, sug_p = detect_user_folder_mapping(playlist_root, user_names, auto_map)
     if sug_m or sug_p:
         log(f"Schema-Erkennung: {len(sug_m)} Musik-, {len(sug_p)} Playlist-Mappings")
-        for u, v in sug_m + sug_p: log(f"  '{u}' -> '{v}'")
     exported = 0
     for user in user_names:
         if not cfg.get_user(user): continue
@@ -841,7 +1081,7 @@ def build_tasks_for_user(cfg, user_name, only=None):
                           fmt="aac" if pl["source"] == "apple" else fmt))
     return tasks
 
-# ---------- Jellyfin Sync (mit Scan-First) ----------
+# ---------- Jellyfin Sync ----------
 def jellyfin_sync_user(cfg, vaultune_user, log=print, scan_first=True, timeout=None):
     url = cfg.settings.get("jellyfin_url", "")
     key = cfg.settings.get("jellyfin_api_key", "")
@@ -853,8 +1093,8 @@ def jellyfin_sync_user(cfg, vaultune_user, log=print, scan_first=True, timeout=N
     try:
         client = JellyfinClient(url, key)
         if scan_first:
-            scan_svc = JellyfinScanService(client, log)
-            scan_svc.scan_and_wait(timeout=timeout or int(cfg.settings.get("scan_timeout", 300)))
+            JellyfinScanService(client, log).scan_and_wait(
+                timeout=timeout or int(cfg.settings.get("scan_timeout", 300)))
         jf_user = client.find_user(jf_name)
         if not jf_user:
             log(f"✗ Jellyfin-Benutzer '{jf_name}' nicht gefunden."); return
@@ -863,27 +1103,22 @@ def jellyfin_sync_user(cfg, vaultune_user, log=print, scan_first=True, timeout=N
         if not play_dir.exists():
             log(f"ℹ Kein Playlist-Ordner für '{vaultune_user}'."); return
         for m3u in sorted(play_dir.glob("*.m3u8")):
-            name = m3u.stem
-            log(f"→ Importiere '{name}' nach Jellyfin…")
-            import_m3u_to_jellyfin(client, user_id, m3u, name,
+            log(f"→ Importiere '{m3u.stem}'…")
+            import_m3u_to_jellyfin(client, user_id, m3u, m3u.stem,
                                    is_public=False, log=log)
     except Exception as e:
         log(f"✗ Jellyfin-Fehler: {e}")
 
-# ---------- Full Update Flow ----------
+# ---------- Update Flow ----------
 def update_user(cfg, user_name, log=print,
                 override_scan=None, override_jellyfin=None,
                 override_only=None, override_per_download=None):
-    """Vollständiger Update-Flow: Download → Scan (warten) → Jellyfin-Sync."""
     u = cfg.get_user(user_name)
     if not u:
         log(f"✗ Nutzer '{user_name}' nicht gefunden."); return False
-
     tasks = build_tasks_for_user(cfg, user_name, only=override_only or None)
     if not tasks:
-        log(f"ℹ Keine Tasks für '{user_name}'")
-        return False
-
+        log(f"ℹ Keine Tasks für '{user_name}'"); return False
     scan_per_download = (override_per_download if override_per_download is not None
                          else cfg.settings.get("scan_per_download", False))
     do_scan = override_scan if override_scan is not None else cfg.settings.get("scan_after_download", True)
@@ -893,8 +1128,7 @@ def update_user(cfg, user_name, log=print,
     can_scan = bool(jf_url and jf_key)
 
     if scan_per_download and (do_scan or do_jf):
-        # Modus: nach jedem Task einzeln
-        log(f"▶ {len(tasks)} Task(s) für '{user_name}' (scan-per-download)")
+        log(f"▶ {len(tasks)} Task(s) (scan-per-download)")
         for t in tasks:
             mgr = DownloadManager(cfg,
                 on_log=lambda tt, l: log(f"[{tt.user}/{tt.name}] {l}"),
@@ -903,114 +1137,46 @@ def update_user(cfg, user_name, log=print,
             if t.actual > 0 and can_scan:
                 if do_scan:
                     try:
-                        client = JellyfinClient(jf_url, jf_key)
-                        JellyfinScanService(client, log).scan_and_wait(
+                        c = JellyfinClient(jf_url, jf_key)
+                        JellyfinScanService(c, log).scan_and_wait(
                             timeout=int(cfg.settings.get("scan_timeout", 300)))
-                    except Exception as e: log(f"✗ Scan-Fehler: {e}")
+                    except Exception as e: log(f"✗ Scan: {e}")
                 if do_jf:
                     jellyfin_sync_user(cfg, user_name, log=log, scan_first=False)
     else:
-        # Modus: Batch (alles runterladen, dann 1× scan, dann 1× jellyfin)
-        log(f"▶ {len(tasks)} Task(s) für '{user_name}' (Batch)")
+        log(f"▶ {len(tasks)} Task(s) (Batch)")
         mgr = DownloadManager(cfg,
             on_log=lambda t, l: log(f"[{t.user}/{t.name}] {l}"),
             on_done=lambda t: log(f"✓ {t.name}: {t.status} ({t.actual}/{t.expected})"))
         for t in tasks: mgr.add_task(t)
         mgr.wait_all()
         any_files = any(t.actual > 0 for t in tasks)
-        log(f"✓ Downloads: {sum(1 for t in tasks if t.actual > 0)}/{len(tasks)} mit Dateien")
+        log(f"✓ Downloads: {sum(1 for t in tasks if t.actual > 0)}/{len(tasks)}")
         if any_files and can_scan and do_scan:
             try:
-                client = JellyfinClient(jf_url, jf_key)
-                JellyfinScanService(client, log).scan_and_wait(
+                c = JellyfinClient(jf_url, jf_key)
+                JellyfinScanService(c, log).scan_and_wait(
                     timeout=int(cfg.settings.get("scan_timeout", 300)))
-            except Exception as e: log(f"✗ Scan-Fehler: {e}")
+            except Exception as e: log(f"✗ Scan: {e}")
         if do_jf:
             jellyfin_sync_user(cfg, user_name, log=log, scan_first=False)
     log(f"✓ Update abgeschlossen für '{user_name}'")
     return True
-def ensure_tkinter():
-    """Stellt sicher, dass tkinter verfügbar ist.
-    Installiert python3-tk bei Bedarf auf Debian/Ubuntu (pkexec/sudo)."""
-    try:
-        import tkinter  # noqa: F401
-        return True
-    except ImportError:
-        pass
-
-    if sys.platform != "linux":
-        print("⚠ Tkinter nicht verfügbar — bitte Python mit Tk installieren.")
-        return False
-
-    if not shutil.which("apt-get"):
-        print("⚠ Tkinter fehlt und apt-get nicht gefunden.")
-        print("  Bitte manuell: sudo apt-get install python3-tk")
-        return False
-
-    print("ℹ Tkinter fehlt — installiere python3-tk…")
-
-    apt_install = ["apt-get", "install", "-y", "python3-tk"]
-    candidates = []
-    if os.geteuid() == 0:
-        candidates.append(apt_install)
-    else:
-        if shutil.which("pkexec"):
-            candidates.append(["pkexec"] + apt_install)
-        if shutil.which("sudo"):
-            candidates.append(["sudo"] + apt_install)
-
-    if not candidates:
-        print("✗ Keine Möglichkeit, Admin-Rechte anzufordern (pkexec/sudo fehlen).")
-        print("  Bitte manuell: sudo apt-get install python3-tk")
-        return False
-
-    for cmd in candidates:
-        print(f"  → {' '.join(cmd)}")
-        try:
-            r = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
-        except subprocess.TimeoutExpired:
-            print("  Timeout — versuche nächste Methode…")
-            continue
-        except Exception as e:
-            print(f"  Fehler: {e}")
-            continue
-
-        if r.returncode != 0:
-            err_lines = (r.stderr or r.stdout or "").strip().splitlines()
-            if err_lines:
-                print(f"  Fehler: {err_lines[-1]}")
-            continue
-
-        # Verifikation in frischem Subprozess (umgeht sys.modules-Cache)
-        check = subprocess.run([sys.executable, "-c", "import tkinter"],
-                               capture_output=True, timeout=10)
-        if check.returncode != 0:
-            print("✗ Paket installiert, aber Import fehlgeschlagen.")
-            continue
-
-        # In-Process-Import versuchen
-        try:
-            import importlib
-            importlib.invalidate_caches()
-            import tkinter  # noqa: F401
-            print("✓ python3-tk installiert.")
-            return True
-        except ImportError:
-            print("✓ python3-tk installiert — Neustart erforderlich.")
-            print("  Bitte Skript erneut starten.")
-            return False
-
-    print("✗ Automatische Installation fehlgeschlagen.")
-    print("  Bitte manuell: sudo apt-get install python3-tk")
-    return False
 
 # ---------- GUI ----------
 def run_gui():
+    if not _has_tkinter():
+        if which("apt-get"):
+            print("ℹ Tkinter fehlt — installiere python3-tk…")
+            _apt_install("python3-tk")
+        if not _has_tkinter():
+            print("✗ Tkinter nicht verfügbar. Bitte: sudo apt-get install python3-tk")
+            return 1
     try:
         import tkinter as tk
         from tkinter import ttk, messagebox, filedialog, simpledialog
     except Exception as e:
-        print("Tkinter nicht verfügbar:", e); return 1
+        print(f"✗ Tkinter-Import: {e}"); return 1
 
     cfg = Config()
     mgr = DownloadManager(cfg)
@@ -1044,7 +1210,6 @@ def run_gui():
         for v in views.values(): v.pack_forget()
         v = views[name]; v.pack(fill="both", expand=True)
         current_view["name"] = name
-        if hasattr(v, "on_show"): v.on_show()
 
     def nav_btn(key, icon, label):
         f = tk.Frame(side, bg=BG_SIDE, cursor="hand2"); f.pack(fill="x", padx=10, pady=1)
@@ -1059,15 +1224,15 @@ def run_gui():
         for w in (f, il, tl):
             w.bind("<Button-1>", on_click); w.bind("<Enter>", on_hover); w.bind("<Leave>", on_leave)
 
-    for k, i, l in [("download", "⬇️", "Download"), ("jobs", "📋", "Jobs"),
+    for k, i, l in [("download", "⬇️", "Sync"), ("jobs", "📋", "Jobs"),
                     ("users", "👤", "Nutzer"), ("export", "📦", "Export"),
                     ("jellyfin", "🎬", "Jellyfin"), ("settings", "⚙", "Einstellungen")]:
         nav_btn(k, i, l)
 
-    # ---------- Download View ----------
+    # ---------- Download Tab (vereinfacht) ----------
     f_dl = ttk.Frame(content, padding=24); views["download"] = f_dl
-    ttk.Label(f_dl, text="Download / Sync", style="H1.TLabel").pack(anchor="w")
-    ttk.Label(f_dl, text="Nutzer wählen und Aktionen ausführen.",
+    ttk.Label(f_dl, text="Sync", style="H1.TLabel").pack(anchor="w")
+    ttk.Label(f_dl, text="Nutzer wählen und Synchronisation starten.",
               style="Muted.TLabel").pack(anchor="w", pady=(2, 16))
 
     dl_user_var = tk.StringVar()
@@ -1075,30 +1240,22 @@ def run_gui():
     dl_user_cb = ttk.Combobox(f_dl, textvariable=dl_user_var, state="readonly")
     dl_user_cb.pack(fill="x", pady=(2, 12))
 
-    opt_frame = ttk.LabelFrame(f_dl, text="Auszuführende Aktionen (Reihenfolge)", padding=10)
-    opt_frame.pack(fill="x", pady=(0, 12))
-    opt_mediathek = tk.BooleanVar(value=True)
-    opt_playlists = tk.BooleanVar(value=True)
-    opt_scan = tk.BooleanVar(value=cfg.settings.get("scan_after_download", True))
-    opt_check = tk.BooleanVar(value=False)
-    opt_jellyfin = tk.BooleanVar(value=cfg.settings.get("jellyfin_after_scan", True))
-    opt_per_dl = tk.BooleanVar(value=cfg.settings.get("scan_per_download", False))
-    ttk.Checkbutton(opt_frame, text="1) Mediatheken synchronisieren", variable=opt_mediathek).pack(anchor="w")
-    ttk.Checkbutton(opt_frame, text="2) Playlists synchronisieren", variable=opt_playlists).pack(anchor="w")
-    ttk.Checkbutton(opt_frame, text="3) Nach Downloads: Library-Scan (warten)", variable=opt_scan).pack(anchor="w")
-    ttk.Checkbutton(opt_frame, text="4) Auf Updates prüfen", variable=opt_check).pack(anchor="w")
-    ttk.Checkbutton(opt_frame, text="5) Jellyfin-Playlists aktualisieren (nach Scan)", variable=opt_jellyfin).pack(anchor="w")
-    ttk.Checkbutton(opt_frame, text="Scan pro Download (statt einmal am Ende)",
-                    variable=opt_per_dl).pack(anchor="w", pady=(4, 0))
+    hint_frame = ttk.Frame(f_dl); hint_frame.pack(fill="x", pady=(0, 12))
+    ttk.Label(hint_frame, text="ℹ Aktionen werden aus den Einstellungen gelesen.",
+              style="Muted.TLabel").pack(side="left")
+    ttk.Button(hint_frame, text="⚙ Einstellungen",
+               command=lambda: show_view("settings")).pack(side="right")
 
     btn_row = ttk.Frame(f_dl); btn_row.pack(fill="x", pady=(0, 12))
-    btn_run = ttk.Button(btn_row, text="▶ Ausführen", style="Accent.TButton")
+    btn_run = ttk.Button(btn_row, text="▶ Sync starten", style="Accent.TButton")
     btn_run.pack(side="left")
-    ttk.Button(btn_row, text="🎵 Picard öffnen", command=lambda: open_picard()).pack(side="left", padx=(6, 0))
+    ttk.Button(btn_row, text="🎵 Picard öffnen",
+               command=lambda: _open_picard()).pack(side="left", padx=(6, 0))
     status_lbl = ttk.Label(btn_row, text="Bereit", style="Muted.TLabel")
     status_lbl.pack(side="left", padx=(14, 0))
 
-    dl_log = tk.Text(f_dl, height=14, font=("Consolas", 9), bg="#0F172A", fg="#E2E8F0", state="disabled")
+    dl_log = tk.Text(f_dl, height=14, font=("Consolas", 9),
+                     bg="#0F172A", fg="#E2E8F0", state="disabled")
     dl_log.pack(fill="both", expand=True)
 
     def dl_log_append(msg): root.after(0, lambda: _append_log(dl_log, msg))
@@ -1109,16 +1266,24 @@ def run_gui():
         names = list(cfg.users.keys()); dl_user_cb["values"] = names
         if names and dl_user_var.get() not in names: dl_user_var.set(names[0])
 
+    def _open_picard():
+        name = dl_user_var.get()
+        if not name: messagebox.showinfo("Info", "Nutzer wählen."); return
+        target = DOWNLOADS_DIR / name
+        if not target.exists(): messagebox.showinfo("Info", "Keine Downloads."); return
+        ok, msg = open_in_picard(target); dl_log_append(msg)
+
     def start_sync():
         name = dl_user_var.get()
-        if not name: return
-        med, pl = opt_mediathek.get(), opt_playlists.get()
-        do_scan, do_chk, do_jf = opt_scan.get(), opt_check.get(), opt_jellyfin.get()
-        per_dl = opt_per_dl.get()
-        cfg.settings["scan_after_download"] = do_scan
-        cfg.settings["jellyfin_after_scan"] = do_jf
-        cfg.settings["scan_per_download"] = per_dl
-        cfg.save()
+        if not name:
+            messagebox.showerror("Fehler", "Bitte einen Nutzer auswählen.")
+            return
+        med = cfg.settings.get("opt_mediathek", True)
+        pl = cfg.settings.get("opt_playlists", True)
+        do_scan = cfg.settings.get("scan_after_download", True)
+        do_chk = cfg.settings.get("opt_check", False)
+        do_jf = cfg.settings.get("jellyfin_after_scan", True)
+        per_dl = cfg.settings.get("scan_per_download", False)
         btn_run.configure(state="disabled", text="⏳ Läuft…")
         status_lbl.config(text="Läuft…")
         def worker():
@@ -1130,10 +1295,10 @@ def run_gui():
                     if per_dl and (do_scan or do_jf):
                         dl_log_append(f"▶ {len(tasks)} Task(s) (scan-per-download)")
                         for t in tasks:
-                            mgr2 = DownloadManager(cfg,
+                            m2 = DownloadManager(cfg,
                                 on_log=lambda tt, l: dl_log_append(f"[{tt.user}/{tt.name}] {l}"),
                                 on_done=lambda tt: dl_log_append(f"✓ {tt.name}: {tt.status} ({tt.actual}/{tt.expected})"))
-                            mgr2.add_task(t); mgr2.wait_all()
+                            m2.add_task(t); m2.wait_all()
                             if t.actual > 0:
                                 any_files = True
                                 if do_scan and cfg.settings.get("jellyfin_url"):
@@ -1171,30 +1336,25 @@ def run_gui():
             except Exception as e:
                 dl_log_append(f"✗ Fehler: {e}")
             finally:
-                root.after(0, lambda: (btn_run.configure(state="normal", text="▶ Ausführen"),
+                root.after(0, lambda: (btn_run.configure(state="normal", text="▶ Sync starten"),
                                        status_lbl.config(text="Bereit")))
         threading.Thread(target=worker, daemon=True).start()
 
     btn_run.configure(command=start_sync)
 
-    def open_picard():
-        name = dl_user_var.get()
-        if not name: return
-        target = DOWNLOADS_DIR / name
-        if not target.exists(): messagebox.showinfo("Info", "Keine Downloads."); return
-        ok, msg = open_in_picard(target); dl_log_append(msg)
-
-    # ---------- Jobs View ----------
+    # ---------- Jobs Tab ----------
     f_jobs = ttk.Frame(content, padding=24); views["jobs"] = f_jobs
     ttk.Label(f_jobs, text="Jobs", style="H1.TLabel").pack(anchor="w")
-    ttk.Label(f_jobs, text="Aktive und abgeschlossene Downloads", style="Muted.TLabel").pack(anchor="w", pady=(2, 16))
+    ttk.Label(f_jobs, text="Aktive und abgeschlossene Downloads",
+              style="Muted.TLabel").pack(anchor="w", pady=(2, 16))
     cols = ("user", "source", "kind", "name", "status", "progress")
     job_tree = ttk.Treeview(f_jobs, columns=cols, show="headings", selectmode="browse")
     for c, h, w in [("user", "Nutzer", 90), ("source", "Quelle", 80), ("kind", "Art", 90),
                     ("name", "Name", 180), ("status", "Status", 90), ("progress", "Fortschritt", 110)]:
         job_tree.heading(c, text=h); job_tree.column(c, width=w, anchor="w")
     job_tree.pack(fill="both", expand=True)
-    job_log = tk.Text(f_jobs, height=8, font=("Consolas", 9), bg="#0F172A", fg="#E2E8F0", state="disabled")
+    job_log = tk.Text(f_jobs, height=8, font=("Consolas", 9),
+                      bg="#0F172A", fg="#E2E8F0", state="disabled")
     job_log.pack(fill="both", expand=False, pady=(10, 0))
 
     def refresh_jobs():
@@ -1203,7 +1363,7 @@ def run_gui():
             prog = f"{t.actual}/{t.expected}" if t.expected is not None else f"{t.actual}/?"
             job_tree.insert("", "end", iid=t.id, values=(t.user, t.source, t.kind, t.name, t.status, prog))
 
-    # ---------- Users View ----------
+    # ---------- Users Tab (wie v12) ----------
     f_users = ttk.Frame(content, padding=24); views["users"] = f_users
     ttk.Label(f_users, text="Nutzer", style="H1.TLabel").pack(anchor="w")
     ttk.Label(f_users, text="Mehrere Accounts, Mediatheken und Playlists pro Nutzer.",
@@ -1265,13 +1425,16 @@ def run_gui():
     ttk.Label(row, text="Spotify Username:", width=18).pack(side="left")
     spot_user_var = tk.StringVar()
     ttk.Entry(row, textvariable=spot_user_var, width=30).pack(side="left", fill="x", expand=True)
-    ttk.Button(row, text="Speichern", command=lambda: save_username("spotify_username", spot_user_var.get())).pack(side="left", padx=(6, 0))
+    ttk.Button(row, text="Speichern",
+               command=lambda: save_username("spotify_username", spot_user_var.get())).pack(side="left", padx=(6, 0))
     picard_var = tk.BooleanVar()
     ttk.Checkbutton(tab_prof, text="Nach Sync automatisch in Picard öffnen",
-                    variable=picard_var, command=lambda: save_picard(picard_var.get())).pack(anchor="w", pady=(10, 0))
+                    variable=picard_var,
+                    command=lambda: save_picard(picard_var.get())).pack(anchor="w", pady=(10, 0))
 
     def _sel_user():
         sel = users_tree.selection(); return sel[0] if sel else None
+
     def _refresh_user_tabs(name):
         if not name: return
         u = cfg.get_user(name)
@@ -1292,24 +1455,29 @@ def run_gui():
             pl_tree.insert("", "end", iid=str(i), values=(p["name"], p["source"], p["account"], p["url"]))
         spot_user_var.set(u.get("spotify_username", ""))
         picard_var.set(u.get("picard_after_sync", False))
+
     def refresh_users(select=None):
         users_tree.delete(*users_tree.get_children())
         for name in cfg.users: users_tree.insert("", "end", iid=name, values=(name,))
         if select and users_tree.exists(select): users_tree.selection_set(select); _refresh_user_tabs(select)
         elif list(cfg.users.keys()):
             first = list(cfg.users.keys())[0]; users_tree.selection_set(first); _refresh_user_tabs(first)
+
     def on_user_select(e=None):
         sel = _sel_user()
         if sel: _refresh_user_tabs(sel)
+
     def add_user_dialog():
         name = simpledialog.askstring("Neuer Nutzer", "Name:")
         if not name: return
-        cfg.add_user(name); refresh_users(select=name)
+        cfg.add_user(name); refresh_users(select=name); refresh_dl_users()
+
     def remove_user():
         sel = _sel_user()
         if not sel: return
         if not messagebox.askyesno("Löschen", f"Nutzer '{sel}' löschen?"): return
-        cfg.remove_user(sel); refresh_users()
+        cfg.remove_user(sel); refresh_users(); refresh_dl_users()
+
     def add_account(source):
         name = _sel_user()
         if not name: messagebox.showinfo("Info", "Nutzer auswählen."); return
@@ -1320,6 +1488,7 @@ def run_gui():
                                        show="*" if source == "apple" else None)
         if not value: return
         cfg.add_account(name, source, label, value); _refresh_user_tabs(name)
+
     def edit_account(source):
         name = _sel_user()
         if not name: return
@@ -1331,6 +1500,7 @@ def run_gui():
                                        show="*" if source == "apple" else None)
         if not value: return
         cfg.add_account(name, source, label, value); _refresh_user_tabs(name)
+
     def remove_account(source):
         name = _sel_user()
         if not name: return
@@ -1342,6 +1512,7 @@ def run_gui():
         u = cfg.get_user(name)
         u["accounts"][source] = [a for a in u["accounts"][source] if a["label"] != label]
         cfg.save(); _refresh_user_tabs(name)
+
     def add_mediathek():
         name = _sel_user()
         if not name: return
@@ -1355,6 +1526,7 @@ def run_gui():
         url = simpledialog.askstring("Mediathek", "URL:")
         if not url: return
         cfg.add_mediathek(name, source, label, url); _refresh_user_tabs(name)
+
     def remove_mediathek():
         name = _sel_user()
         if not name: return
@@ -1363,6 +1535,7 @@ def run_gui():
         u = cfg.get_user(name); idx = int(sel[0])
         if 0 <= idx < len(u["mediatheks"]):
             del u["mediatheks"][idx]; cfg.save(); _refresh_user_tabs(name)
+
     def add_playlist():
         name = _sel_user()
         if not name: return
@@ -1378,6 +1551,7 @@ def run_gui():
         if len(accs) > 1:
             label = simpledialog.askstring("Playlist", f"Account ({[a['label'] for a in accs]}):") or label
         cfg.add_playlist(name, pname, source, label, url); _refresh_user_tabs(name)
+
     def remove_playlist():
         name = _sel_user()
         if not name: return
@@ -1386,6 +1560,7 @@ def run_gui():
         u = cfg.get_user(name); idx = int(sel[0])
         if 0 <= idx < len(u["playlists"]):
             del u["playlists"][idx]; cfg.save(); _refresh_user_tabs(name)
+
     def discover_playlists():
         name = _sel_user()
         if not name: return
@@ -1403,22 +1578,25 @@ def run_gui():
                 added += 1
         messagebox.showinfo("Fertig", f"{added} neue Playlist(s).")
         _refresh_user_tabs(name)
+
     def save_username(field, value):
         name = _sel_user()
         if not name: return
         u = cfg.get_user(name); u[field] = value.strip(); cfg.save()
         messagebox.showinfo("Gespeichert", f"{field} = {value}")
+
     def save_picard(val):
         name = _sel_user()
         if not name: return
         u = cfg.get_user(name); u["picard_after_sync"] = val; cfg.save()
+
     users_tree.bind("<<TreeviewSelect>>", on_user_select)
     refresh_users()
 
-    # ---------- Jellyfin View ----------
+    # ---------- Jellyfin Tab ----------
     f_jf = ttk.Frame(content, padding=24); views["jellyfin"] = f_jf
     ttk.Label(f_jf, text="Jellyfin", style="H1.TLabel").pack(anchor="w")
-    ttk.Label(f_jf, text="Server konfigurieren und Playlists synchronisieren (Scan → Warten → Update).",
+    ttk.Label(f_jf, text="Server konfigurieren und Playlists synchronisieren.",
               style="Muted.TLabel").pack(anchor="w", pady=(2, 16))
     jf_url_var = tk.StringVar(value=cfg.settings.get("jellyfin_url", ""))
     jf_key_var = tk.StringVar(value=cfg.settings.get("jellyfin_api_key", ""))
@@ -1467,21 +1645,22 @@ def run_gui():
         cfg.settings.setdefault("jellyfin_user_map", {})[vu] = ju
         cfg.save(); refresh_jf_map()
     ttk.Button(f_jf, text="➕ Mapping", command=add_jf_mapping).pack(anchor="w", pady=(4, 0))
-    jf_log = tk.Text(f_jf, height=10, font=("Consolas", 9), bg="#0F172A", fg="#E2E8F0", state="disabled")
+    jf_log = tk.Text(f_jf, height=10, font=("Consolas", 9),
+                     bg="#0F172A", fg="#E2E8F0", state="disabled")
     jf_log.pack(fill="both", expand=True, pady=(10, 0))
     def jf_log_append(msg): root.after(0, lambda: _append_log(jf_log, msg))
     def jf_sync_click():
         vu = dl_user_var.get()
-        if not vu: messagebox.showinfo("Info", "Nutzer im Download-Tab wählen."); return
+        if not vu: messagebox.showinfo("Info", "Nutzer im Sync-Tab wählen."); return
         threading.Thread(target=lambda: jellyfin_sync_user(cfg, vu, log=jf_log_append, scan_first=True),
                          daemon=True).start()
     ttk.Button(f_jf, text="🎬 Jellyfin-Sync starten (mit Scan)",
                style="Accent.TButton", command=jf_sync_click).pack(anchor="w", pady=(10, 0))
     refresh_jf_map()
 
-    # ---------- Export View ----------
+    # ---------- Export Tab ----------
     f_exp = ttk.Frame(content, padding=24); views["export"] = f_exp
-    ttk.Label(f_exp, text="Export / Bibliothek", style="H1.TLabel").pack(anchor="w")
+    ttk.Label(f_exp, text="Export", style="H1.TLabel").pack(anchor="w")
     ttk.Label(f_exp, text="Picard-Naming: [album-artist]/[album]/[track #]. [title]",
               style="Muted.TLabel").pack(anchor="w", pady=(2, 16))
     exp_music_var = tk.StringVar(value=cfg.settings.get("music_root", ""))
@@ -1491,14 +1670,19 @@ def run_gui():
     row = ttk.Frame(f_exp); row.pack(fill="x", pady=(0, 6))
     ttk.Label(row, text="Musik-Zielordner:", width=22).pack(side="left")
     ttk.Entry(row, textvariable=exp_music_var).pack(side="left", fill="x", expand=True)
-    ttk.Button(row, text="📂", width=3, command=lambda: exp_music_var.set(filedialog.askdirectory() or exp_music_var.get())).pack(side="left", padx=(4, 0))
+    ttk.Button(row, text="📂", width=3,
+               command=lambda: exp_music_var.set(filedialog.askdirectory() or exp_music_var.get())).pack(side="left", padx=(4, 0))
     row = ttk.Frame(f_exp); row.pack(fill="x", pady=(0, 6))
     ttk.Label(row, text="Playlist-Zielordner:", width=22).pack(side="left")
     ttk.Entry(row, textvariable=exp_play_var).pack(side="left", fill="x", expand=True)
-    ttk.Button(row, text="📂", width=3, command=lambda: exp_play_var.set(filedialog.askdirectory() or exp_play_var.get())).pack(side="left", padx=(4, 0))
-    ttk.Checkbutton(f_exp, text="Ordner-Schema automatisch erkennen", variable=exp_auto_var).pack(anchor="w", pady=(6, 0))
-    ttk.Checkbutton(f_exp, text="Bestehende überschreiben", variable=exp_force_var).pack(anchor="w", pady=(2, 0))
-    exp_log = tk.Text(f_exp, height=10, font=("Consolas", 9), bg="#0F172A", fg="#E2E8F0", state="disabled")
+    ttk.Button(row, text="📂", width=3,
+               command=lambda: exp_play_var.set(filedialog.askdirectory() or exp_play_var.get())).pack(side="left", padx=(4, 0))
+    ttk.Checkbutton(f_exp, text="Ordner-Schema automatisch erkennen",
+                    variable=exp_auto_var).pack(anchor="w", pady=(6, 0))
+    ttk.Checkbutton(f_exp, text="Bestehende überschreiben",
+                    variable=exp_force_var).pack(anchor="w", pady=(2, 0))
+    exp_log = tk.Text(f_exp, height=10, font=("Consolas", 9),
+                      bg="#0F172A", fg="#E2E8F0", state="disabled")
     exp_log.pack(fill="both", expand=True, pady=(10, 0))
     def exp_log_append(msg): root.after(0, lambda: _append_log(exp_log, msg))
     def do_export():
@@ -1518,43 +1702,146 @@ def run_gui():
                 exp_log_append(f"✓ Export: {n} Datei(en)")
             except Exception as e: exp_log_append(f"✗ {e}")
         threading.Thread(target=worker, daemon=True).start()
-    ttk.Button(f_exp, text="📦 Export starten", style="Accent.TButton", command=do_export).pack(anchor="w", pady=(10, 0))
+    ttk.Button(f_exp, text="📦 Export starten", style="Accent.TButton",
+               command=do_export).pack(anchor="w", pady=(10, 0))
 
-    # ---------- Settings View ----------
+    # ---------- Settings Tab (Sub-Tabs: Aktionen, Pfade, Cron, Tools) ----------
     f_set = ttk.Frame(content, padding=24); views["settings"] = f_set
     ttk.Label(f_set, text="Einstellungen", style="H1.TLabel").pack(anchor="w")
-    ttk.Label(f_set, text="Tools und Scan-Verhalten", style="Muted.TLabel").pack(anchor="w", pady=(2, 16))
-    for tool in ("gamdl", "spotdl", "yt-dlp"):
-        ttk.Label(f_set, text=f"{'✓' if tool_installed(tool) else '✗'} {tool}").pack(anchor="w")
-    ttk.Label(f_set, text=f"{'✓' if which('ffmpeg') else '✗'} ffmpeg").pack(anchor="w")
-    ttk.Label(f_set, text=f"{'✓' if picard_available() else '✗'} MusicBrainz Picard").pack(anchor="w")
-    ttk.Separator(f_set, orient="horizontal").pack(fill="x", pady=12)
-    ttk.Label(f_set, text="Scan-Zeitlimit (Sekunden):", style="Bold.TLabel").pack(anchor="w")
-    st_var = tk.StringVar(value=str(cfg.settings.get("scan_timeout", 300)))
-    def save_timeout():
-        try:
-            cfg.settings["scan_timeout"] = int(st_var.get()); cfg.save()
-            messagebox.showinfo("Gespeichert", "Scan-Timeout gespeichert.")
-        except ValueError: messagebox.showerror("Fehler", "Bitte Zahl eingeben.")
-    row = ttk.Frame(f_set); row.pack(fill="x", pady=(4, 0))
-    ttk.Entry(row, textvariable=st_var, width=10).pack(side="left")
-    ttk.Button(row, text="Speichern", command=save_timeout).pack(side="left", padx=(6, 0))
-    ttk.Label(f_set, text="Entfernte Titel:", style="Bold.TLabel").pack(anchor="w", pady=(12, 0))
-    rem_var = tk.StringVar(value=cfg.settings.get("on_track_removed", "keep_file"))
-    ttk.Combobox(f_set, textvariable=rem_var, state="readonly",
-                 values=["keep_file", "move_removed", "delete"]).pack(anchor="w", pady=(4, 0))
-    ttk.Label(f_set, text="Manuelle Dateien:", style="Bold.TLabel").pack(anchor="w", pady=(12, 0))
-    man_var = tk.StringVar(value=cfg.settings.get("manual_file_action", "ask"))
-    ttk.Combobox(f_set, textvariable=man_var, state="readonly",
-                 values=["ask", "keep", "delete", "move_removed", "ignore"]).pack(anchor="w", pady=(4, 0))
-    def save_settings():
-        cfg.settings["on_track_removed"] = rem_var.get()
-        cfg.settings["manual_file_action"] = man_var.get()
-        cfg.save(); messagebox.showinfo("Gespeichert", "Einstellungen gespeichert.")
-    ttk.Button(f_set, text="💾 Einstellungen speichern", style="Accent.TButton",
-               command=save_settings).pack(anchor="w", pady=(14, 0))
+    ttk.Label(f_set, text="Alle Aktionen und Pfade an einem Ort.",
+              style="Muted.TLabel").pack(anchor="w", pady=(2, 16))
 
-    # Manager-Callbacks (für Jobs-Tab)
+    sub_nb = ttk.Notebook(f_set)
+    sub_nb.pack(fill="both", expand=True)
+
+    # -- Sub-Tab: Aktionen
+    tab_act = ttk.Frame(sub_nb, padding=12); sub_nb.add(tab_act, text="Aktionen")
+    ttk.Label(tab_act, text="Was beim Sync ausgeführt wird:",
+              style="Bold.TLabel").pack(anchor="w", pady=(0, 8))
+    opt_med_var = tk.BooleanVar(value=cfg.settings.get("opt_mediathek", True))
+    opt_pl_var = tk.BooleanVar(value=cfg.settings.get("opt_playlists", True))
+    opt_scan_var = tk.BooleanVar(value=cfg.settings.get("scan_after_download", True))
+    opt_chk_var = tk.BooleanVar(value=cfg.settings.get("opt_check", False))
+    opt_jf_var = tk.BooleanVar(value=cfg.settings.get("jellyfin_after_scan", True))
+    opt_per_dl_var = tk.BooleanVar(value=cfg.settings.get("scan_per_download", False))
+    ttk.Checkbutton(tab_act, text="Mediatheken synchronisieren", variable=opt_med_var).pack(anchor="w", pady=2)
+    ttk.Checkbutton(tab_act, text="Playlists synchronisieren", variable=opt_pl_var).pack(anchor="w", pady=2)
+    ttk.Checkbutton(tab_act, text="Nach Downloads: Library-Scan (warten)", variable=opt_scan_var).pack(anchor="w", pady=2)
+    ttk.Checkbutton(tab_act, text="Auf Updates prüfen (Check)", variable=opt_chk_var).pack(anchor="w", pady=2)
+    ttk.Checkbutton(tab_act, text="Jellyfin-Playlists aktualisieren (nach Scan)", variable=opt_jf_var).pack(anchor="w", pady=2)
+    ttk.Checkbutton(tab_act, text="Scan pro Download (statt einmal am Ende)", variable=opt_per_dl_var).pack(anchor="w", pady=(8, 2))
+
+    # -- Sub-Tab: Pfade + Defaults
+    tab_paths = ttk.Frame(sub_nb, padding=12); sub_nb.add(tab_paths, text="Pfade & Defaults")
+    ttk.Label(tab_paths, text="Pfade", style="Bold.TLabel").pack(anchor="w", pady=(0, 6))
+    set_music_var = tk.StringVar(value=cfg.settings.get("music_root", ""))
+    set_play_var = tk.StringVar(value=cfg.settings.get("playlist_root", ""))
+    row = ttk.Frame(tab_paths); row.pack(fill="x", pady=(0, 6))
+    ttk.Label(row, text="Musik-Zielordner:", width=22).pack(side="left")
+    ttk.Entry(row, textvariable=set_music_var).pack(side="left", fill="x", expand=True)
+    ttk.Button(row, text="📂", width=3,
+               command=lambda: set_music_var.set(filedialog.askdirectory() or set_music_var.get())).pack(side="left", padx=(4, 0))
+    row = ttk.Frame(tab_paths); row.pack(fill="x", pady=(0, 12))
+    ttk.Label(row, text="Playlist-Zielordner:", width=22).pack(side="left")
+    ttk.Entry(row, textvariable=set_play_var).pack(side="left", fill="x", expand=True)
+    ttk.Button(row, text="📂", width=3,
+               command=lambda: set_play_var.set(filedialog.askdirectory() or set_play_var.get())).pack(side="left", padx=(4, 0))
+
+    ttk.Label(tab_paths, text="Standardverhalten", style="Bold.TLabel").pack(anchor="w", pady=(6, 6))
+    ttk.Label(tab_paths, text="Manuelle Dateien:").pack(anchor="w")
+    man_var = tk.StringVar(value=cfg.settings.get("manual_file_action", "keep"))
+    ttk.Combobox(tab_paths, textvariable=man_var, state="readonly",
+                 values=["keep", "move_removed", "delete", "ask", "ignore"]).pack(anchor="w", pady=(2, 10))
+    ttk.Label(tab_paths, text="Entfernte Titel:").pack(anchor="w")
+    rem_var = tk.StringVar(value=cfg.settings.get("on_track_removed", "keep_file"))
+    ttk.Combobox(tab_paths, textvariable=rem_var, state="readonly",
+                 values=["keep_file", "move_removed", "delete"]).pack(anchor="w", pady=(2, 10))
+    ttk.Label(tab_paths, text="Scan-Timeout (Sekunden):").pack(anchor="w")
+    st_var = tk.StringVar(value=str(cfg.settings.get("scan_timeout", 300)))
+    ttk.Entry(tab_paths, textvariable=st_var, width=10).pack(anchor="w", pady=(2, 0))
+
+    def save_settings():
+        cfg.settings["opt_mediathek"] = opt_med_var.get()
+        cfg.settings["opt_playlists"] = opt_pl_var.get()
+        cfg.settings["scan_after_download"] = opt_scan_var.get()
+        cfg.settings["opt_check"] = opt_chk_var.get()
+        cfg.settings["jellyfin_after_scan"] = opt_jf_var.get()
+        cfg.settings["scan_per_download"] = opt_per_dl_var.get()
+        cfg.settings["music_root"] = set_music_var.get().strip()
+        cfg.settings["playlist_root"] = set_play_var.get().strip() or set_music_var.get().strip()
+        cfg.settings["manual_file_action"] = man_var.get()
+        cfg.settings["on_track_removed"] = rem_var.get()
+        try: cfg.settings["scan_timeout"] = int(st_var.get())
+        except ValueError: pass
+        cfg.save()
+        messagebox.showinfo("Gespeichert", "Einstellungen gespeichert.")
+
+    ttk.Button(tab_paths, text="💾 Einstellungen speichern",
+               style="Accent.TButton", command=save_settings).pack(anchor="w", pady=(14, 0))
+
+    # -- Sub-Tab: Cron
+    tab_cron = ttk.Frame(sub_nb, padding=12); sub_nb.add(tab_cron, text="Cron")
+    ttk.Label(tab_cron, text="Automatischer täglicher Sync",
+              style="Bold.TLabel").pack(anchor="w", pady=(0, 6))
+    cur_cron = _current_cron()
+    cron_status_lbl = ttk.Label(tab_cron,
+        text=f"Aktuell: {cur_cron or 'nicht aktiv'}",
+        style="Muted.TLabel", wraplength=600)
+    cron_status_lbl.pack(anchor="w", pady=(0, 10))
+
+    cron_frame = ttk.Frame(tab_cron); cron_frame.pack(fill="x", pady=(0, 8))
+    ttk.Label(cron_frame, text="Stunde (0-23):").pack(side="left")
+    cron_h_var = tk.StringVar(value="4")
+    ttk.Entry(cron_frame, textvariable=cron_h_var, width=4).pack(side="left", padx=(4, 12))
+    ttk.Label(cron_frame, text="Minute (0-59):").pack(side="left")
+    cron_m_var = tk.StringVar(value="0")
+    ttk.Entry(cron_frame, textvariable=cron_m_var, width=4).pack(side="left", padx=(4, 12))
+    ttk.Label(cron_frame, text="→ täglich um HH:MM").pack(side="left")
+
+    def set_cron():
+        try:
+            h = int(cron_h_var.get()); m = int(cron_m_var.get())
+            if not (0 <= h <= 23 and 0 <= m <= 59): raise ValueError()
+        except ValueError:
+            messagebox.showerror("Fehler", "Ungültige Zeit (0-23 / 0-59)."); return
+        line = _build_cron_line(h, m)
+        if _install_cron(line):
+            messagebox.showinfo("OK", f"Cronjob installiert: {m} {h} * * *")
+            cron_status_lbl.config(text=f"Aktuell: {line}")
+        else:
+            messagebox.showerror("Fehler", "Cronjob konnte nicht gesetzt werden.")
+
+    def del_cron():
+        if _remove_cron():
+            messagebox.showinfo("OK", "Cronjob entfernt.")
+            cron_status_lbl.config(text="Aktuell: nicht aktiv")
+        else:
+            messagebox.showerror("Fehler", "Cronjob konnte nicht entfernt werden.")
+
+    btn_cron = ttk.Frame(tab_cron); btn_cron.pack(fill="x", pady=(4, 0))
+    ttk.Button(btn_cron, text="Cronjob setzen", command=set_cron).pack(side="left")
+    ttk.Button(btn_cron, text="Cronjob entfernen", command=del_cron).pack(side="left", padx=(6, 0))
+
+    ttk.Separator(tab_cron, orient="horizontal").pack(fill="x", pady=12)
+    ttk.Label(tab_cron,
+              text="Hinweis: Der Cronjob führt 'Vaultune.py update --all' aus und\n"
+                   "verwendet alle aktuellen Einstellungen (Aktionen, Pfade, Jellyfin).",
+              style="Muted.TLabel", justify="left").pack(anchor="w")
+
+    # -- Sub-Tab: Tools
+    tab_tools = ttk.Frame(sub_nb, padding=12); sub_nb.add(tab_tools, text="Tools")
+    ttk.Label(tab_tools, text="Abhängigkeiten", style="Bold.TLabel").pack(anchor="w", pady=(0, 8))
+    for tool, label in [("gamdl", "gamdl"), ("spotdl", "spotdl"), ("yt-dlp", "yt-dlp")]:
+        ttk.Label(tab_tools, text=f"{'✓' if tool_installed(tool) else '✗'} {label}").pack(anchor="w")
+    ttk.Label(tab_tools, text=f"{'✓' if ffmpeg_available() else '✗'} ffmpeg/ffprobe").pack(anchor="w")
+    ttk.Label(tab_tools, text=f"{'✓' if picard_available() else '✗'} MusicBrainz Picard").pack(anchor="w")
+    ttk.Separator(tab_tools, orient="horizontal").pack(fill="x", pady=12)
+    ttk.Label(tab_tools, text="Erneut einrichten:", style="Bold.TLabel").pack(anchor="w", pady=(0, 6))
+    ttk.Label(tab_tools,
+              text=f"Terminal: python3 {Path(__file__).name} --setup",
+              style="Muted.TLabel").pack(anchor="w")
+
+    # Manager-Callbacks
     def ui_update(): root.after(0, refresh_jobs)
     def ui_log(t, line): root.after(0, lambda: _append_log(job_log, f"[{t.user}/{t.name}] {line}"))
     def ui_done(t): root.after(0, lambda: (refresh_jobs(),
@@ -1562,18 +1849,17 @@ def run_gui():
     mgr.on_update = ui_update; mgr.on_log = ui_log; mgr.on_done = ui_done
 
     refresh_dl_users(); refresh_jobs(); show_view("download")
-    root.protocol("WM_DELETE_WINDOW", lambda: (mgr.current and not messagebox.askyesno("Beenden", "Download läuft. Beenden?") or root.destroy()))
+    root.protocol("WM_DELETE_WINDOW",
+                  lambda: (mgr.current and not messagebox.askyesno("Beenden", "Download läuft. Beenden?") or root.destroy()))
     root.mainloop()
     return 0
 
 # ---------- CLI ----------
-def jellyfin_sync_user_cli(cfg, vaultune_user, log=print, scan_first=True):
-    jellyfin_sync_user(cfg, vaultune_user, log=log, scan_first=scan_first)
-
 def cli_main(argv=None):
     p = argparse.ArgumentParser(prog=APP_NAME, description=f"{APP_NAME} {VERSION}")
     sub = p.add_subparsers(dest="cmd")
 
+    sub.add_parser("setup", help="Ersteinrichtung erneut ausführen")
     sub.add_parser("list-users")
 
     pa = sub.add_parser("add-user"); pa.add_argument("name")
@@ -1610,7 +1896,6 @@ def cli_main(argv=None):
     pj.add_argument("user", nargs="?"); pj.add_argument("--all", action="store_true")
     pj.add_argument("--no-scan", action="store_true")
 
-    # NEW: Full update flow
     pu = sub.add_parser("update", help="Full: Download → Scan → Jellyfin-Sync")
     pu.add_argument("user", nargs="?"); pu.add_argument("--all", action="store_true")
     pu.add_argument("--only-mediathek", action="store_true")
@@ -1625,8 +1910,16 @@ def cli_main(argv=None):
     args = p.parse_args(argv)
     cfg = Config()
 
-    if args.cmd in (None, "gui"): return run_gui()
-
+    if args.cmd == "setup":
+        if not sys.stdin.isatty():
+            print("✗ setup braucht ein Terminal."); return 1
+        first_run_setup(cfg); return 0
+    if args.cmd == "gui":
+        if needs_setup(cfg):
+            if not sys.stdin.isatty():
+                print("✗ Ersteinrichtung braucht ein Terminal."); return 1
+            first_run_setup(cfg)
+        return run_gui()
     if args.cmd == "list-users":
         for name, u in cfg.users.items():
             print(f"- {name}: apple={len(u['accounts'].get('apple', []))} "
@@ -1634,9 +1927,8 @@ def cli_main(argv=None):
                   f"mediatheks={len(u.get('mediatheks', []))} "
                   f"playlists={len(u.get('playlists', []))}")
         return 0
-
     if args.cmd == "add-user":
-        u = cfg.add_user(args.name)
+        cfg.add_user(args.name)
         for spec in args.apple_account:
             if ":" in spec:
                 label, val = spec.split(":", 1); cfg.add_account(args.name, "apple", label, val)
@@ -1661,11 +1953,9 @@ def cli_main(argv=None):
         cfg.save()
         print(f"✓ Nutzer '{args.name}' gespeichert.")
         return 0
-
     if args.cmd == "remove-user":
         ok = cfg.remove_user(args.name)
         print(("✓ entfernt" if ok else "✗ nicht gefunden")); return 0 if ok else 1
-
     if args.cmd == "sync":
         names = [args.user] if args.user else (list(cfg.users.keys()) if args.all else [])
         if not names: print("Nutzer angeben oder --all."); return 1
@@ -1680,12 +1970,9 @@ def cli_main(argv=None):
                     if args.only_playlists and t.kind != "playlist": continue
                     mgr.add_task(t)
                 mgr.wait_all()
-            if args.only_check:
-                check_user_updates(cfg, name, log=print)
-            if args.only_jellyfin:
-                jellyfin_sync_user_cli(cfg, name, log=print, scan_first=True)
+            if args.only_check: check_user_updates(cfg, name, log=print)
+            if args.only_jellyfin: jellyfin_sync_user(cfg, name, log=print, scan_first=True)
         return 0
-
     if args.cmd == "export":
         names = [args.user] if args.user else (list(cfg.users.keys()) if args.all else [])
         if not names: print("Nutzer angeben oder --all."); return 1
@@ -1696,20 +1983,17 @@ def cli_main(argv=None):
                                 args.playlist_root or args.music_root,
                                 force=args.force, auto_map=args.auto_map, log=print)
         print(f"✓ Export: {n} Datei(en)"); return 0
-
     if args.cmd == "check":
         names = [args.user] if args.user else (list(cfg.users.keys()) if args.all else [])
         if not names: print("Nutzer angeben oder --all."); return 1
         for name in names: check_user_updates(cfg, name, log=print)
         return 0
-
     if args.cmd == "jellyfin-sync":
         names = [args.user] if args.user else (list(cfg.users.keys()) if args.all else [])
         if not names: print("Nutzer angeben oder --all."); return 1
         for name in names:
-            jellyfin_sync_user_cli(cfg, name, log=print, scan_first=not args.no_scan)
+            jellyfin_sync_user(cfg, name, log=print, scan_first=not args.no_scan)
         return 0
-
     if args.cmd == "update":
         names = [args.user] if args.user else (list(cfg.users.keys()) if args.all else [])
         if not names: print("Nutzer angeben oder --all."); return 1
@@ -1722,22 +2006,33 @@ def cli_main(argv=None):
                         override_only=only,
                         override_per_download=True if args.scan_per_download else None)
         return 0
-
     if args.cmd == "open-picard":
         target = DOWNLOADS_DIR / args.user
         if not target.exists(): print("✗ Kein Download-Ordner."); return 1
         ok, msg = open_in_picard(target); print(("✓ " if ok else "✗ ") + msg)
         return 0 if ok else 1
-
     p.print_help(); return 0
 
 def main():
+    cfg = Config()
+    if len(sys.argv) > 1 and sys.argv[1] == "--setup":
+        if not sys.stdin.isatty():
+            print("✗ --setup braucht ein Terminal."); return 1
+        first_run_setup(cfg); return 0
     if len(sys.argv) == 1:
+        if needs_setup(cfg):
+            if sys.stdin.isatty():
+                first_run_setup(cfg)
+            elif _open_terminal_for_setup():
+                return 0
+            else:
+                print("✗ Ersteinrichtung braucht Terminal.")
+                print(f"  python3 {os.path.abspath(__file__)} --setup")
+                return 1
         if sys.platform == "win32" or os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"):
             try: return run_gui()
             except Exception as e:
                 print("GUI konnte nicht gestartet werden:", e)
-                print("Fallback: CLI-Modus. Nutze --help.")
                 return cli_main(["--help"])
         else: return cli_main(["--help"])
     return cli_main(sys.argv[1:])
