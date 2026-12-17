@@ -1,3 +1,9 @@
+tcsoc@matrix:~/Documents$ python3 Jellyfin-Vaultune-manuell-v2.py
+  File "/home/tcsoc/Documents/Jellyfin-Vaultune-manuell-v2.py", line 1530
+    continue
+SyntaxError: expected 'except' or 'finally' block
+tcsoc@matrix:~/Documents$ 
+
 #!/usr/bin/env python3
 """
 Vaultune v26.2 — Jellyfin Music Sync (Final, test-ready)
