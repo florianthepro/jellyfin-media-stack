@@ -1,27 +1,12 @@
 #!/usr/bin/env python3
 """
-power-manager.py — Sauberes Power-Management für Debian + GNOME.
+power-manager.py — Power-Management für Debian + GNOME.
 
-GUI (Hauptfenster) — clean, vollständig, OS-nah:
-  Bildschirm:
-    - Bildschirm ausschalten nach (idle-delay)
-    - Nach Leerlauf sperren (lock-enabled)
-  Ruhezustand:
-    - Bei Netzbetrieb
-    - Bei Akku
-    - Bei Akku automatisch herunterfahren (cron, alle 5 Min)
-  Tasten & Deckel:
-    - Power-Taste (gsettings + logind)
-    - Deckel schließen (logind, alle 3 Keys synchron)
-
-Advanced:
-  - Alle Regeln aus 13 Quellen
-  - gsettings + logind direkt editierbar
-
-Robust:
-  - gsettings/crontab laufen unter sudo als ECHTER Benutzer
-  - logind/sleep.conf werden unter root sauber geschrieben
-  - Kein Crash bei fehlenden Tools/Sektionen/Rechten
+Neu in dieser Version:
+  * GDM-dconf-Override: verhindert 5-Minuten-Suspend des Sperrbildschirms
+    (gdm3 ignoriert greeter.dconf-defaults → eigene dconf-DB nötig)
+  * Selbst-Elevation per pkexec: Doppelklick oder `python3 power-manager.py`
+    reicht; Root wird nur bei Bedarf über den nativen Polkit-Dialog angefragt.
 """
 
 import configparser
@@ -33,6 +18,40 @@ import subprocess
 import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
+
+
+# ============================================================================
+# Selbst-Elevation (pkexec)
+# ============================================================================
+
+def _is_root() -> bool:
+    return os.geteuid() == 0
+
+
+def _elevate_if_needed() -> None:
+    """Startet das Skript per pkexec neu, wenn nicht als root."""
+    if _is_root():
+        return
+    if not shutil.which("pkexec"):
+        print("⚠️  pkexec nicht gefunden — starte ohne Root-Rechte.")
+        return
+
+    # GUI-relevante Umgebungsvariablen müssen an pkexec übergeben werden
+    env_keys = (
+        "DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY",
+        "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS",
+        "LANG", "LC_ALL", "USER", "LOGNAME", "HOME",
+    )
+    env_pairs = [f"{k}={os.environ[k]}" for k in env_keys if k in os.environ]
+    cmd = [
+        "pkexec", "env", *env_pairs,
+        sys.executable, os.path.abspath(__file__),
+    ]
+    try:
+        os.execvp("pkexec", cmd)
+    except Exception as e:
+        print(f"⚠️  pkexec fehlgeschlagen: {e}")
+        # Fallback: normal weiterlaufen (eingeschränkt)
 
 
 # ============================================================================
@@ -77,8 +96,8 @@ def run_command(cmd: List[str], timeout: int = 10) -> Tuple[int, str, str]:
 
 def run_as_user(cmd: List[str], timeout: int = 10,
                 input_text: Optional[str] = None) -> Tuple[int, str, str]:
-    """Führt Befehl als den echten (nicht-sudo) Benutzer aus."""
-    if not _is_sudo():
+    """Führt Befehl als den echten (nicht-root) Benutzer aus."""
+    if not _is_root():
         try:
             r = subprocess.run(cmd, capture_output=True, text=True,
                                timeout=timeout, input=input_text)
@@ -90,16 +109,24 @@ def run_as_user(cmd: List[str], timeout: int = 10,
         except Exception as e:
             return 1, "", str(e)
 
-    user = os.environ["SUDO_USER"]
-    try:
-        pw = pwd.getpwnam(user)
-    except KeyError:
+    # Unter pkexec/sudo: echten Benutzer ermitteln
+    user = os.environ.get("SUDO_USER") or os.environ.get("PKEXEC_UID")
+    if user:
+        try:
+            uid = int(user)
+            pw = pwd.getpwuid(uid)
+        except (ValueError, KeyError):
+            pw = None
+    else:
+        pw = None
+
+    if pw is None:
         return run_command(cmd, timeout)
 
     env = os.environ.copy()
     env["HOME"] = pw.pw_dir
-    env["USER"] = user
-    env["LOGNAME"] = user
+    env["USER"] = pw.pw_name
+    env["LOGNAME"] = pw.pw_name
     env["XDG_RUNTIME_DIR"] = f"/run/user/{pw.pw_uid}"
     env["DBUS_SESSION_BUS_ADDRESS"] = f"unix:path=/run/user/{pw.pw_uid}/bus"
 
@@ -147,7 +174,6 @@ def parse_ini_section(path: Path, section: str) -> Dict[str, str]:
 
 
 def update_ini_key(path: Path, section: str, key: str, value: str) -> bool:
-    """Setzt key=value in Sektion. Erhält Kommentare/Formatierung."""
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         content = (path.read_text(encoding="utf-8", errors="replace")
@@ -206,6 +232,46 @@ def clean_gsettings_value(value: str) -> str:
     if len(v) >= 2 and v[0] == v[-1] and v[0] in ("'", '"'):
         v = v[1:-1]
     return v
+
+
+# ============================================================================
+# GDM-dconf-Override (5-Minuten-Suspend-Fix)
+# ============================================================================
+
+GDM_DCONF_FILE = Path("/etc/dconf/db/gdm.d/01-power-manager")
+
+
+def write_gdm_suspend_off() -> bool:
+    """Schreibt eine GDM-dconf-Regel, die automatischen Suspend deaktiviert."""
+    content = (
+        "[org/gnome/settings-daemon/plugins/power]\n"
+        "sleep-inactive-ac-type='nothing'\n"
+        "sleep-inactive-ac-timeout=0\n"
+        "sleep-inactive-battery-type='nothing'\n"
+        "sleep-inactive-battery-timeout=0\n"
+    )
+    try:
+        GDM_DCONF_FILE.parent.mkdir(parents=True, exist_ok=True)
+        GDM_DCONF_FILE.write_text(content, encoding="utf-8")
+        run_command(["dconf", "update"])
+        return True
+    except Exception:
+        return False
+
+
+def remove_gdm_override() -> bool:
+    """Entfernt die GDM-dconf-Regel (falls vorhanden)."""
+    try:
+        if GDM_DCONF_FILE.exists():
+            GDM_DCONF_FILE.unlink()
+            run_command(["dconf", "update"])
+        return True
+    except Exception:
+        return False
+
+
+def gdm_override_exists() -> bool:
+    return GDM_DCONF_FILE.exists()
 
 
 # ============================================================================
@@ -274,7 +340,7 @@ def enable_cron_poweroff() -> bool:
 def disable_cron_poweroff() -> bool:
     content = get_user_crontab()
     if not content.strip():
-        return True  # nichts zu tun, keine leere Crontab anlegen
+        return True
     lines = content.splitlines()
     kept = [l for l in lines if not is_battery_poweroff_line(l)]
     return set_user_crontab("\n".join(kept))
@@ -482,44 +548,32 @@ class RuleCollector:
 
 
 # ============================================================================
-# PowerState — das, was die GUI steuert
+# PowerState
 # ============================================================================
 
 class PowerState:
     SCREEN_TIMEOUTS = [
-        ("Nie", 0),
-        ("1 Minute", 60),
-        ("5 Minuten", 300),
-        ("10 Minuten", 600),
-        ("15 Minuten", 900),
-        ("30 Minuten", 1800),
+        ("Nie", 0), ("1 Minute", 60), ("5 Minuten", 300),
+        ("10 Minuten", 600), ("15 Minuten", 900), ("30 Minuten", 1800),
     ]
     SLEEP_TIMEOUTS = [
-        ("Nie", 0),
-        ("5 Minuten", 300),
-        ("10 Minuten", 600),
-        ("15 Minuten", 900),
-        ("30 Minuten", 1800),
-        ("1 Stunde", 3600),
+        ("Nie", 0), ("5 Minuten", 300), ("10 Minuten", 600),
+        ("15 Minuten", 900), ("30 Minuten", 1800), ("1 Stunde", 3600),
     ]
     LID_OPTIONS = [
-        ("Nichts tun", "ignore"),
-        ("Bildschirm sperren", "lock"),
+        ("Nichts tun", "ignore"), ("Bildschirm sperren", "lock"),
         ("Ruhezustand (Suspend)", "suspend"),
         ("Tiefschlaf (Hibernate)", "hibernate"),
         ("Herunterfahren", "poweroff"),
     ]
     POWER_BUTTON_OPTIONS = [
-        ("Nichts tun", "nothing"),
-        ("Ruhezustand (Suspend)", "suspend"),
+        ("Nichts tun", "nothing"), ("Ruhezustand (Suspend)", "suspend"),
         ("Tiefschlaf (Hibernate)", "hibernate"),
         ("Nachfragen (Interaktiv)", "interactive"),
     ]
     POWER_KEY_MAP = {
-        "nothing": "ignore",
-        "suspend": "suspend",
-        "hibernate": "hibernate",
-        "interactive": "ignore",
+        "nothing": "ignore", "suspend": "suspend",
+        "hibernate": "hibernate", "interactive": "ignore",
     }
     LID_KEYS = ("HandleLidSwitch", "HandleLidSwitchExternalPower",
                 "HandleLidSwitchDocked")
@@ -532,13 +586,13 @@ class PowerState:
         self.lid_action: str = "suspend"
         self.power_button: str = "suspend"
         self.ac_poweroff_enabled: bool = False
+        self.gdm_suspend_off: bool = False  # NEU
 
     def load(self) -> None:
         schema_power = "org.gnome.settings-daemon.plugins.power"
         schema_session = "org.gnome.desktop.session"
         schema_saver = "org.gnome.desktop.screensaver"
 
-        # idle-delay
         rc, out, _ = run_as_user(
             ["gsettings", "get", schema_session, "idle-delay"])
         if rc == 0:
@@ -548,13 +602,11 @@ class PowerState:
             except ValueError:
                 self.screen_timeout = 300
 
-        # lock-enabled
         rc, out, _ = run_as_user(
             ["gsettings", "get", schema_saver, "lock-enabled"])
         if rc == 0:
             self.lock_enabled = clean_gsettings_value(out).lower() == "true"
 
-        # sleep AC
         rc, out, _ = run_as_user(
             ["gsettings", "get", schema_power, "sleep-inactive-ac-timeout"])
         if rc == 0:
@@ -564,7 +616,6 @@ class PowerState:
             except ValueError:
                 self.sleep_ac_timeout = 0
 
-        # sleep battery
         rc, out, _ = run_as_user(
             ["gsettings", "get", schema_power,
              "sleep-inactive-battery-timeout"])
@@ -575,18 +626,16 @@ class PowerState:
             except ValueError:
                 self.sleep_battery_timeout = 0
 
-        # lid (nimm HandleLidSwitch als Referenz; alle 3 werden beim Save synchronisiert)
         logind = parse_ini_section(Path("/etc/systemd/logind.conf"), "Login")
         self.lid_action = logind.get("HandleLidSwitch", "suspend")
 
-        # power button
         rc, out, _ = run_as_user(
             ["gsettings", "get", schema_power, "power-button-action"])
         if rc == 0:
             self.power_button = clean_gsettings_value(out) or "suspend"
 
-        # cron
         self.ac_poweroff_enabled = has_cron_poweroff()
+        self.gdm_suspend_off = gdm_override_exists()
 
     def save(self) -> Tuple[bool, List[str]]:
         errors: List[str] = []
@@ -594,21 +643,20 @@ class PowerState:
         schema_session = "org.gnome.desktop.session"
         schema_saver = "org.gnome.desktop.screensaver"
 
-        # --- Bildschirm-Timeout ---
+        # Bildschirm
         rc, _, e = run_as_user(
             ["gsettings", "set", schema_session, "idle-delay",
              str(self.screen_timeout)])
         if rc != 0:
             errors.append(f"idle-delay: {e}")
 
-        # --- Bildschirm sperren ---
         rc, _, e = run_as_user(
             ["gsettings", "set", schema_saver, "lock-enabled",
              "true" if self.lock_enabled else "false"])
         if rc != 0:
             errors.append(f"lock-enabled: {e}")
 
-        # --- Sleep AC ---
+        # Sleep AC
         ac_type = "suspend" if self.sleep_ac_timeout > 0 else "nothing"
         for key, val in (
             ("sleep-inactive-ac-timeout", str(self.sleep_ac_timeout)),
@@ -618,7 +666,7 @@ class PowerState:
             if rc != 0:
                 errors.append(f"{key}: {e}")
 
-        # --- Sleep Akku ---
+        # Sleep Akku
         bat_type = "suspend" if self.sleep_battery_timeout > 0 else "nothing"
         for key, val in (
             ("sleep-inactive-battery-timeout",
@@ -629,13 +677,12 @@ class PowerState:
             if rc != 0:
                 errors.append(f"{key}: {e}")
 
-        # --- Power-Taste ---
+        # Power-Taste
         rc, _, e = run_as_user(
             ["gsettings", "set", schema_power, "power-button-action",
              self.power_button])
         if rc != 0:
             errors.append(f"power-button-action: {e}")
-        # logind HandlePowerKey synchronisieren, falls root
         if _can_write_system():
             cur_pk = parse_ini_section(
                 Path("/etc/systemd/logind.conf"), "Login"
@@ -646,7 +693,7 @@ class PowerState:
                                   "Login", "HandlePowerKey", tgt_pk):
                     run_command(["systemctl", "restart", "systemd-logind"])
 
-        # --- Deckel: alle 3 Keys konsistent setzen ---
+        # Deckel
         logind = parse_ini_section(Path("/etc/systemd/logind.conf"), "Login")
         needs_change = any(
             logind.get(k) != self.lid_action for k in self.LID_KEYS)
@@ -665,9 +712,10 @@ class PowerState:
                     errors.append("logind.conf: Schreiben fehlgeschlagen")
             else:
                 errors.append(
-                    "Deckel-Aktion benötigt root (sudo -E python3 …)")
+                    "Deckel-Aktion benötigt root (pkexec wird automatisch "
+                    "angefragt)")
 
-        # --- Cron AC-Poweroff ---
+        # Cron AC-Poweroff
         try:
             if self.ac_poweroff_enabled:
                 if not enable_cron_poweroff():
@@ -677,6 +725,14 @@ class PowerState:
                     errors.append("cron: konnte nicht deaktiviert werden")
         except Exception as e:
             errors.append(f"cron: {e}")
+
+        # GDM-Suspend-Fix
+        if self.gdm_suspend_off:
+            if not write_gdm_suspend_off():
+                errors.append("GDM-dconf: Schreiben fehlgeschlagen")
+        else:
+            if not remove_gdm_override():
+                errors.append("GDM-dconf: Entfernen fehlgeschlagen")
 
         return (len(errors) == 0, errors)
 
@@ -706,7 +762,7 @@ def run_gui() -> int:
             super().__init__(title="Power-Verwaltung")
             self.state = st
             self.set_border_width(14)
-            self.set_default_size(520, 580)
+            self.set_default_size(540, 640)
 
             grid = Gtk.Grid()
             grid.set_row_spacing(6)
@@ -721,7 +777,7 @@ def run_gui() -> int:
             grid.attach(header, 0, row, 2, 1)
             row += 1
 
-            # --- Bildschirm ---
+            # Bildschirm
             grid.attach(self._section("Bildschirm"), 0, row, 2, 1)
             row += 1
             grid.attach(self._lbl("Ausschalten nach:"), 0, row, 1, 1)
@@ -735,7 +791,7 @@ def run_gui() -> int:
             grid.attach(self.check_lock, 0, row, 2, 1)
             row += 1
 
-            # --- Ruhezustand ---
+            # Ruhezustand
             grid.attach(self._section("Ruhezustand"), 0, row, 2, 1)
             row += 1
             grid.attach(self._lbl("Bei Netzbetrieb:"), 0, row, 1, 1)
@@ -755,7 +811,7 @@ def run_gui() -> int:
             grid.attach(self.check_acoff, 0, row, 2, 1)
             row += 1
 
-            # --- Tasten & Deckel ---
+            # Tasten & Deckel
             grid.attach(self._section("Tasten & Deckel"), 0, row, 2, 1)
             row += 1
             grid.attach(self._lbl("Power-Taste:"), 0, row, 1, 1)
@@ -769,15 +825,17 @@ def run_gui() -> int:
             grid.attach(self.combo_lid, 1, row, 1, 1)
             row += 1
 
-            if not _can_write_system():
-                warn = Gtk.Label()
-                warn.set_markup(
-                    "<small><i>Hinweis: Deckel & Power-Taste (logind) "
-                    "benötigen root (sudo -E).</i></small>")
-                warn.set_halign(Gtk.Align.START)
-                grid.attach(warn, 0, row, 2, 1)
-                row += 1
+            # GDM-Sperrbildschirm-Fix
+            grid.attach(self._section("Sperrbildschirm (GDM)"), 0, row, 2, 1)
+            row += 1
+            self.check_gdm = Gtk.CheckButton(
+                label="Automatischen Suspend im Sperrbildschirm verhindern "
+                      "(5‑Minuten-Fix)")
+            self.check_gdm.set_active(st.gdm_suspend_off)
+            grid.attach(self.check_gdm, 0, row, 2, 1)
+            row += 1
 
+            # Buttons
             btn_box = Gtk.Box(spacing=6)
             btn_box.set_halign(Gtk.Align.END)
             btn_refresh = Gtk.Button(label="Aktualisieren")
@@ -854,6 +912,7 @@ def run_gui() -> int:
             ns.lid_action = self.combo_lid.get_active_id() or "suspend"
             ns.power_button = self.combo_pwr.get_active_id() or "suspend"
             ns.ac_poweroff_enabled = self.check_acoff.get_active()
+            ns.gdm_suspend_off = self.check_gdm.get_active()
             return ns
 
         def on_save(self, _btn) -> None:
@@ -876,6 +935,7 @@ def run_gui() -> int:
             self.combo_lid.set_active_id(self.state.lid_action)
             self.combo_pwr.set_active_id(self.state.power_button)
             self.check_acoff.set_active(self.state.ac_poweroff_enabled)
+            self.check_gdm.set_active(self.state.gdm_suspend_off)
             self.status_label.set_text("🔄 Aktualisiert.")
 
         def on_advanced(self, _btn) -> None:
@@ -1048,6 +1108,9 @@ def run_cli() -> int:
         print("Tasten & Deckel")
         print(f"  6. Power-Taste:             {state.power_button}")
         print(f"  7. Deckel schließen:        {state.lid_action}")
+        print("Sperrbildschirm (GDM)")
+        print(f"  8. GDM-Suspend verhindern:  "
+              f"{'AN' if state.gdm_suspend_off else 'AUS'}")
         print("-" * 62)
         print("s. Speichern   a. Erweitert   r. Aktualisieren   q. Beenden")
         choice = input("\nAuswahl: ").strip().lower()
@@ -1071,6 +1134,8 @@ def run_cli() -> int:
         elif choice == "7":
             state.lid_action = _pick_option(
                 PowerState.LID_OPTIONS, state.lid_action)
+        elif choice == "8":
+            state.gdm_suspend_off = not state.gdm_suspend_off
         elif choice == "s":
             ok, errs = state.save()
             if ok:
@@ -1148,15 +1213,13 @@ def _cli_advanced(collector: RuleCollector) -> None:
 # ============================================================================
 
 def main() -> int:
+    _elevate_if_needed()
+
     print("🔋 Power-Manager für Debian + GNOME")
-    if _is_sudo():
-        print(f"ℹ️  sudo erkannt — Benutzerabfragen laufen als "
-              f"'{_real_username()}'.")
-        if not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
-            print("⚠️  Kein DISPLAY unter sudo — GUI nicht möglich.")
-            print("    Für GUI: sudo -E python3 power-manager.py")
-    if not _can_write_system():
-        print("ℹ️  Lesezugriff. Für Deckel-Aktion mit 'sudo -E' starten.")
+    if _is_root():
+        print("ℹ️  Root-Rechte aktiv — Systemdateien können geschrieben werden.")
+    else:
+        print("ℹ️  Keine Root-Rechte — nur Lesezugriff / Benutzereinstellungen.")
     try:
         return run_gui()
     except KeyboardInterrupt:
