@@ -5,7 +5,7 @@ clean alle sachen machen
 > Dieses README beschreibt die Einrichtung des Docker-Stacks, die Jellyfin-Einstellungen und die Wartung.
 
 > [!IMPORTANT]
-> **Für die Einbindung der Medien via Internxt siehe [SETUP-RCLONE.md](./SETUP-RCLONE.md).**
+> **Für die Einbindung der Medien via Internxt/NAS siehe [SETUP-RCLONE.md](./SETUP-RCLONE.md).** Die einrichtung des media-mediums ist variable und muss nur in den files nachgetragen werden.
 > 
 > Die Medien werden über das **rclone Docker Volume Plugin** als natives Docker-Volume (`internxt-media`) eingebunden. Es wird kein NFS-Host-Mount mehr benötigt.
 
