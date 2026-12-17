@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-Vaultune 13.0 — Final
-Setup-Wizard (CLI), vereinfachte GUI, direktes Cron-Management,
-Jellyfin-Scan mit Coalescing, Picard-Naming.
+Vaultune 16.0 — Final
+Setup-Wizard, vereinfachte GUI, Smart-Jellyfin-Merge, direktes Cron-Management,
+Scan-Coalescing, getrennte Removal-Entscheidungen, Spotify-Discovery.
 Debian + Windows, GUI + CLI.
 
 Start:
@@ -21,7 +21,7 @@ import argparse, json, os, re, shutil, subprocess, sys, threading, time
 import urllib.request, urllib.parse, urllib.error, uuid
 from pathlib import Path
 
-APP_NAME, VERSION = "Vaultune", "13.0"
+APP_NAME, VERSION = "Vaultune", "16.0"
 ACCENT, BG_MAIN, BG_SIDE = "#0D9488", "#F8FAFC", "#0F172A"
 TEXT_DARK, TEXT_MUTED = "#0F172A", "#64748B"
 AUDIO_EXTS = {".m4a", ".mp3", ".flac", ".ogg", ".opus", ".wav", ".aac"}
@@ -136,6 +136,10 @@ def _ask(prompt, default="", valid=None):
             continue
         return ans
 
+def _ask_yn(prompt, default="n"):
+    val = _ask(prompt, default, valid={"j", "n", "J", "N", "y", "Y"}).lower()
+    return val in ("j", "y")
+
 # ---------- Crontab helpers ----------
 def _get_crontab():
     try:
@@ -155,7 +159,7 @@ def _set_crontab(content):
 def _install_cron(line):
     existing = _get_crontab()
     lines = [l for l in existing.splitlines()
-             if VAULTUNE_CRON_MARKER not in l and "Vaultune" not in l and "Vaultune.py update" not in l]
+             if VAULTUNE_CRON_MARKER not in l and "Vaultune.py update" not in l]
     lines.append(f"{line} {VAULTUNE_CRON_MARKER}")
     return _set_crontab("\n".join(lines) + "\n")
 
@@ -246,6 +250,35 @@ def write_m3u8(files, out_path, base=None):
         lines.append(rel.replace("\\", "/"))
     out_path.write_text("\n".join(lines), encoding="utf-8")
     return out_path
+
+def _strip_from_m3u8(m3u_path, titles_to_remove, base_dir=None):
+    """Entfernt Einträge aus einer M3U8 wenn Titel matcht ODER Datei fehlt."""
+    m3u_path = Path(m3u_path)
+    if not m3u_path.exists(): return False
+    try: lines = m3u_path.read_text(encoding="utf-8").splitlines()
+    except Exception: return False
+    norm_remove = {normalize(t) for t in titles_to_remove}
+    base = Path(base_dir) if base_dir else m3u_path.parent
+    out, removed, i = [], 0, 0
+    while i < len(lines):
+        line = lines[i]
+        if line.startswith("#EXTINF"):
+            path_line = lines[i+1].strip() if i+1 < len(lines) else ""
+            title_match = normalize(Path(path_line).stem) in norm_remove
+            file_missing = False
+            if path_line and not path_line.startswith("#"):
+                try:
+                    p = Path(path_line)
+                    if not p.is_absolute(): p = base / p
+                    file_missing = not p.exists()
+                except Exception:
+                    pass
+            if title_match or file_missing:
+                removed += 1; i += 2; continue
+        out.append(line); i += 1
+    if removed == 0: return False
+    m3u_path.write_text("\n".join(out) + "\n", encoding="utf-8")
+    return True
 
 # ---------- Spotify Discovery ----------
 def fetch_spotify_playlists(username):
@@ -352,6 +385,11 @@ class JellyfinClient:
         if is_public is not None: body["IsPublic"] = is_public
         self._req("POST", f"/Playlists/{playlist_id}", body=body)
 
+    def get_playlist_items(self, playlist_id, user_id):
+        res = self._req("GET", f"/Playlists/{playlist_id}/Items",
+                        {"UserId": user_id, "Fields": "Path"})
+        return (res or {}).get("Items", [])
+
     def library_audio_paths(self, user_id):
         mapping = {}; start = 0
         while True:
@@ -438,7 +476,7 @@ class JellyfinScanService:
         with self._lock: self._scan_in_progress = False
         return False
 
-# ---------- M3U Matching ----------
+# ---------- M3U Matching + Merge ----------
 def _segments(path):
     p = path.replace("\\", "/").lower()
     segs = [s for s in p.split("/") if s and s not in (".", "..")]
@@ -483,8 +521,55 @@ def _find_match(line, index, allow_name_only=True):
     if allow_name_only and len(candidates) == 1: return candidates[0][1]
     return None
 
+def _merge_ids(current_ids, target_ids, prev_vaultune_ids, mode="smart"):
+    """Berechnet finale ID-Liste für Jellyfin-Playlist.
+
+    mode: smart | append_only | overwrite
+    Returns: (final_ids, added, removed, manual_count)
+    """
+    current_set = set(current_ids)
+    target_set = set(target_ids)
+    prev_set = set(prev_vaultune_ids or [])
+
+    if mode == "overwrite":
+        return (list(target_ids),
+                len(target_set - current_set),
+                len(current_set - target_set),
+                0)
+
+    if prev_set:
+        manual_set = current_set - prev_set
+    else:
+        manual_set = current_set - target_set
+
+    if mode == "append_only":
+        to_add = [i for i in target_ids if i not in current_set]
+        final = list(current_ids) + to_add
+        return final, len(to_add), 0, len(manual_set)
+
+    # smart: target zuerst, dann manual (nicht in target)
+    final = []; seen = set()
+    for i in target_ids:
+        if i not in seen:
+            final.append(i); seen.add(i)
+    for i in current_ids:
+        if i not in seen and i in manual_set:
+            final.append(i); seen.add(i)
+
+    added = len(set(final) - current_set)
+    removed = len(current_set - set(final))
+    return final, added, removed, len(manual_set)
+
 def import_m3u_to_jellyfin(client, user_id, m3u_path, playlist_name,
-                           is_public=False, log=print):
+                           is_public=False, log=print, mode="smart",
+                           sync_state_prev=None, sync_state_out=None):
+    """Importiert M3U8 als Jellyfin-Playlist mit Smart-Merge.
+
+    mode:
+      smart       — target ∪ manual_adds (Vaultune entfernt eigene weggefallene Tracks)
+      append_only — current ∪ target (nie entfernen)
+      overwrite   — target (exakt ersetzen)
+    """
     tracks = _read_m3u(m3u_path)
     if not tracks:
         log(f"ℹ Keine Tracks in {m3u_path}"); return
@@ -496,14 +581,42 @@ def import_m3u_to_jellyfin(client, user_id, m3u_path, playlist_name,
         if hit is None: missing += 1; continue
         ids.append(hit)
     log(f"  M3U: {len(tracks)} Tracks, matched: {len(tracks)-missing}, fehlend: {missing}")
+
     existing = client.find_playlist(user_id, playlist_name)
-    if existing:
-        client.update_playlist(existing["Id"], name=playlist_name,
-                               ids=ids, is_public=is_public)
-        log(f"  ✓ Playlist '{playlist_name}' aktualisiert (privat={not is_public})")
-    else:
+    if not existing:
         client.create_playlist(user_id, playlist_name, ids, is_public=is_public)
-        log(f"  ✓ Playlist '{playlist_name}' erstellt (privat={not is_public})")
+        log(f"  ✓ '{playlist_name}' erstellt ({len(ids)} Tracks)")
+        if sync_state_out is not None:
+            sync_state_out[playlist_name] = list(ids)
+        return
+
+    pl_id = existing["Id"]
+    current_items = client.get_playlist_items(pl_id, user_id)
+    current_ids = [it["Id"] for it in current_items]
+
+    if not current_ids:
+        log(f"  ℹ '{playlist_name}' existiert aber ist leer — wird befüllt")
+
+    final_ids, added, removed, manual = _merge_ids(
+        current_ids, ids, sync_state_prev, mode
+    )
+
+    if final_ids == current_ids:
+        log(f"  ✓ '{playlist_name}': unverändert "
+            f"({len(current_ids)} Tracks, {manual} manuell)")
+    else:
+        client.update_playlist(pl_id, name=playlist_name,
+                               ids=final_ids, is_public=is_public)
+        extra = f", {manual} manuell erhalten" if manual else ""
+        log(f"  ✓ '{playlist_name}': +{added} / -{removed} "
+            f"(mode={mode}{extra}, jetzt {len(final_ids)} Tracks)")
+
+    if sync_state_out is not None:
+        if mode == "append_only":
+            prev = sync_state_prev or []
+            sync_state_out[playlist_name] = list(set(prev) | set(ids))
+        else:
+            sync_state_out[playlist_name] = list(ids)
 
 # ---------- Config ----------
 class Config:
@@ -515,7 +628,9 @@ class Config:
                 "default_format": "mp3",
                 "jellyfin_url": "", "jellyfin_api_key": "",
                 "jellyfin_user_map": {},
-                "on_track_removed": "keep_file",
+                "on_track_removed_file": "keep_file",
+                "on_track_removed_from_local_playlist": True,
+                "on_track_removed_from_jellyfin_playlist": True,
                 "manual_file_action": "keep",
                 "scan_after_download": True,
                 "jellyfin_after_scan": True,
@@ -534,13 +649,23 @@ class Config:
                 loaded = json.loads(CONFIG_FILE.read_text("utf-8"))
                 self.data.update(loaded)
                 self.data.setdefault("settings", {})
+                s = self.data["settings"]
+                # Migration: alt -> neu
+                if "on_track_removed" in s and "on_track_removed_file" not in s:
+                    s["on_track_removed_file"] = s["on_track_removed"]
+                s.pop("on_track_removed", None)
                 for k, v in [("jellyfin_user_map", {}), ("scan_after_download", True),
                              ("jellyfin_after_scan", True), ("scan_timeout", 300),
-                             ("scan_per_download", False), ("on_track_removed", "keep_file"),
+                             ("scan_per_download", False),
+                             ("on_track_removed_file", "keep_file"),
+                             ("on_track_removed_from_local_playlist", True),
+                             ("on_track_removed_from_jellyfin_playlist", True),
                              ("manual_file_action", "keep"),
                              ("opt_mediathek", True), ("opt_playlists", True),
                              ("opt_check", False)]:
-                    self.data["settings"].setdefault(k, v)
+                    s.setdefault(k, v)
+                for uname, u in self.data.get("users", {}).items():
+                    u.setdefault("jellyfin_sync_state", {})
             except Exception: pass
 
     def save(self):
@@ -561,6 +686,7 @@ class Config:
                 "spotify_username": "", "apple_username": "",
                 "picard_after_sync": False,
                 "last_hashes": {}, "last_tracks": {},
+                "jellyfin_sync_state": {},
             }
             self.save()
         return self.users[name]
@@ -638,12 +764,10 @@ def _install_missing_tools():
 def first_run_setup(cfg):
     print("=" * 64)
     print(f"  {APP_NAME} {VERSION} — Ersteinrichtung")
-    print("=" * 64)
-    print()
+    print("=" * 64); print()
 
     print("→ Schritt 1/7: Abhängigkeiten installieren")
-    _install_missing_tools()
-    print()
+    _install_missing_tools(); print()
 
     print("→ Schritt 2/7: Musik-Zielordner")
     default_music = str(HOME / "Music" / APP_NAME / "library")
@@ -651,16 +775,14 @@ def first_run_setup(cfg):
     try: Path(music_root).mkdir(parents=True, exist_ok=True)
     except Exception as e: print(f"  ⚠ {e}")
     cfg.settings["music_root"] = music_root
-    print(f"  ✓ {music_root}")
-    print()
+    print(f"  ✓ {music_root}"); print()
 
     print("→ Schritt 3/7: Playlist-Zielordner (Enter = wie Musik)")
     playlist_root = _ask("Playlist-Zielordner", music_root)
     try: Path(playlist_root).mkdir(parents=True, exist_ok=True)
     except Exception as e: print(f"  ⚠ {e}")
     cfg.settings["playlist_root"] = playlist_root
-    print(f"  ✓ {playlist_root}")
-    print()
+    print(f"  ✓ {playlist_root}"); print()
 
     print("→ Schritt 4/7: Standardverhalten")
     print()
@@ -672,15 +794,20 @@ def first_run_setup(cfg):
     print("    ignore = ignorieren")
     mfa = _ask("Aktion", "keep",
                valid={"keep", "move_removed", "delete", "ask", "ignore"})
-    cfg.settings["manual_file_action"] = mfa
-    print()
-    print("  Entfernte Titel (aus Playlist gelöscht):")
-    print("    keep_file = Datei behalten (empfohlen)")
-    print("    move_removed = nach _removed/")
-    print("    delete = löschen")
-    otr = _ask("Aktion", "keep_file",
+    cfg.settings["manual_file_action"] = mfa; print()
+
+    print("  Entfernte Titel (aus Source-Playlist gelöscht):")
+    print("    Datei-Aktion:")
+    print("      keep_file = Datei behalten (empfohlen)")
+    print("      move_removed = nach _removed/")
+    print("      delete = löschen")
+    otr = _ask("Datei-Aktion", "keep_file",
                valid={"keep_file", "move_removed", "delete"})
-    cfg.settings["on_track_removed"] = otr
+    cfg.settings["on_track_removed_file"] = otr
+    cfg.settings["on_track_removed_from_local_playlist"] = _ask_yn(
+        "Auch aus lokaler Playlist (.m3u8) entfernen?", "j")
+    cfg.settings["on_track_removed_from_jellyfin_playlist"] = _ask_yn(
+        "Auch aus Jellyfin-Playlist entfernen? (n = append-only, nichts wird gelöscht)", "j")
     print()
 
     print("→ Schritt 5/7: Jellyfin (optional, Enter = überspringen)")
@@ -690,8 +817,7 @@ def first_run_setup(cfg):
         if jf_key:
             cfg.settings["jellyfin_url"] = jf_url
             cfg.settings["jellyfin_api_key"] = jf_key
-            print("  ✓ Jellyfin konfiguriert")
-            print("  User-Mapping später in GUI (Tab 'Jellyfin')")
+            print("  ✓ Jellyfin konfiguriert (User-Mapping später im Tab 'Jellyfin')")
         else:
             print("  ⚠ Kein API-Key — übersprungen")
     else:
@@ -710,15 +836,11 @@ def first_run_setup(cfg):
         u["spotify_username"] = sp_user
         print(f"  ✓ Spotify-Username: {sp_user}")
     print()
-    print("  Hinweis: Accounts, Mediatheken und Playlists können danach in der")
-    print("  GUI (Tab 'Nutzer') oder per CLI (add-user) hinzugefügt werden.")
+    print("  Weitere Accounts/Playlists danach in GUI (Tab 'Nutzer') oder CLI.")
     print()
 
     print("→ Schritt 7/7: Automatischer Cronjob (optional)")
-    print("  Täglich automatisch 'update --all' ausführen?")
-    choice = _ask("Cronjob einrichten? (j/n)", "n",
-                  valid={"j", "n", "J", "N", "y", "Y"}).lower()
-    if choice in ("j", "y"):
+    if _ask_yn("Täglich automatisch 'update --all' ausführen?", "n"):
         hour = _ask("Stunde (0-23)", "4")
         minute = _ask("Minute (0-59)", "0")
         try:
@@ -738,11 +860,10 @@ def first_run_setup(cfg):
     cfg.save()
     print("=" * 64)
     print("  ✓ Einrichtung abgeschlossen!")
-    print("=" * 64)
-    print()
+    print("=" * 64); print()
     print("  Nächste Schritte:")
-    print(f"    - GUI: {Path(__file__).name} (ohne Argumente)")
-    print(f"    - Accounts/Playlists in GUI (Tab 'Nutzer') oder CLI hinzufügen")
+    print(f"    - GUI: python3 {Path(__file__).name}")
+    print(f"    - Accounts/Playlists in GUI (Tab 'Nutzer') hinzufügen")
     print()
 
 def _open_terminal_for_setup():
@@ -755,11 +876,8 @@ def _open_terminal_for_setup():
     ]
     for cmd in cmds:
         if which(cmd[0]):
-            try:
-                subprocess.Popen(cmd)
-                return True
-            except Exception:
-                continue
+            try: subprocess.Popen(cmd); return True
+            except Exception: continue
     return False
 
 # ---------- Task + DownloadManager ----------
@@ -898,11 +1016,15 @@ class DownloadManager:
 # ---------- Track Removal + Manual Files ----------
 def handle_removed_tracks(cfg, user_name, key, removed_tracks, log=print):
     if not removed_tracks: return
-    action = cfg.settings.get("on_track_removed", "keep_file")
+    file_action = cfg.settings.get("on_track_removed_file", "keep_file")
+    local_pl_action = cfg.settings.get("on_track_removed_from_local_playlist", True)
+
     music_root = cfg.settings.get("music_root", "")
     if not music_root: return
     music_user_dir = Path(music_root) / user_name
     if not music_user_dir.exists(): return
+
+    # --- 1) Datei-Aktion ---
     index = {}
     for f in scan_audio(music_user_dir):
         artist, _, _, title = extract_meta(f)
@@ -914,15 +1036,29 @@ def handle_removed_tracks(cfg, user_name, key, removed_tracks, log=print):
                         if normalize(f.stem) == normalize(tname)), None)
         if not hit:
             log(f"  ⚠ Entfernt: '{tname}' (Datei nicht gefunden)"); continue
-        if action == "keep_file":
-            log(f"  ℹ Entfernt, Datei bleibt: {hit.name}")
-        elif action == "move_removed":
+        if file_action == "keep_file":
+            log(f"  ℹ Datei bleibt: {hit.name}")
+        elif file_action == "move_removed":
             rd = music_user_dir / "_removed"; rd.mkdir(exist_ok=True)
             try: shutil.move(str(hit), str(rd / hit.name)); log(f"  → {hit.name} → _removed/")
             except Exception as e: log(f"  ✗ {e}")
-        elif action == "delete":
+        elif file_action == "delete":
             try: hit.unlink(); log(f"  🗑 {hit.name}")
             except Exception as e: log(f"  ✗ {e}")
+
+    # --- 2) Lokale Playlist aktualisieren ---
+    if local_pl_action:
+        playlist_root = Path(cfg.settings.get("playlist_root", "") or music_root)
+        play_user_dir = playlist_root / user_name
+        if play_user_dir.exists():
+            kind = key.split(":", 1)[0] if ":" in key else "Playlist"
+            if kind == "Mediathek":
+                candidates = [play_user_dir / "Mediathek.m3u8"]
+            else:
+                candidates = list(play_user_dir.glob("*.m3u8"))
+            for m3u in candidates:
+                if _strip_from_m3u8(m3u, removed_tracks):
+                    log(f"  ✎ lokale Playlist aktualisiert: {m3u.name}")
 
 def scan_manual_files(music_user_dir):
     if not music_user_dir.exists(): return []
@@ -974,9 +1110,11 @@ def check_user_updates(cfg, user_name, log=print, handle_removals=True):
             log(f"🔄 {kind} '{name}' geändert ({len(titles)} Titel)")
             if old_tracks and handle_removals:
                 removed = list(set(old_tracks) - set(titles))
+                added = list(set(titles) - set(old_tracks))
                 if removed:
                     log(f"  ➖ {len(removed)} entfernt")
                     handle_removed_tracks(cfg, user_name, key, removed, log)
+                if added: log(f"  ➕ {len(added)} neu")
             hashes[key] = h
             last_tracks[key] = list(titles)
             changed = True
@@ -1102,12 +1240,127 @@ def jellyfin_sync_user(cfg, vaultune_user, log=print, scan_first=True, timeout=N
         play_dir = Path(cfg.settings.get("playlist_root", "")) / vaultune_user
         if not play_dir.exists():
             log(f"ℹ Kein Playlist-Ordner für '{vaultune_user}'."); return
+
+        u = cfg.get_user(vaultune_user)
+        if u is None:
+            log(f"✗ Vaultune-Nutzer '{vaultune_user}' nicht gefunden."); return
+
+        sync_state = u.get("jellyfin_sync_state") or {}
+        new_state = {}
+        keep_removed = cfg.settings.get("on_track_removed_from_jellyfin_playlist", True)
+        mode = "smart" if keep_removed else "append_only"
+
         for m3u in sorted(play_dir.glob("*.m3u8")):
-            log(f"→ Importiere '{m3u.stem}'…")
-            import_m3u_to_jellyfin(client, user_id, m3u, m3u.stem,
-                                   is_public=False, log=log)
+            pl_name = m3u.stem
+            prev = sync_state.get(pl_name, [])
+            log(f"→ '{pl_name}' (mode={mode})…")
+            import_m3u_to_jellyfin(client, user_id, m3u, pl_name,
+                                   is_public=False, log=log, mode=mode,
+                                   sync_state_prev=prev,
+                                   sync_state_out=new_state)
+
+        u["jellyfin_sync_state"] = new_state
+        cfg.save()
     except Exception as e:
         log(f"✗ Jellyfin-Fehler: {e}")
+
+def preview_jellyfin_link(cfg, vaultune_user, log=print):
+    """Zeigt was beim Sync passieren würde, ohne zu ändern."""
+    url = cfg.settings.get("jellyfin_url", "")
+    key = cfg.settings.get("jellyfin_api_key", "")
+    if not url or not key:
+        log("✗ Jellyfin nicht konfiguriert."); return
+    jf_name = cfg.settings.get("jellyfin_user_map", {}).get(vaultune_user)
+    if not jf_name:
+        log(f"✗ Kein Jellyfin-Benutzer für '{vaultune_user}'."); return
+    play_dir = Path(cfg.settings.get("playlist_root", "")) / vaultune_user
+    if not play_dir.exists():
+        log(f"ℹ Kein Playlist-Ordner für '{vaultune_user}'."); return
+    m3us = sorted(play_dir.glob("*.m3u8"))
+    if not m3us:
+        log(f"ℹ Keine Playlists für '{vaultune_user}'."); return
+
+    try:
+        client = JellyfinClient(url, key)
+        jf_user = client.find_user(jf_name)
+        if not jf_user:
+            log(f"✗ Jellyfin-Benutzer '{jf_name}' nicht gefunden."); return
+        user_id = jf_user["Id"]
+        u = cfg.get_user(vaultune_user) or {}
+        sync_state = u.get("jellyfin_sync_state") or {}
+        keep_removed = cfg.settings.get("on_track_removed_from_jellyfin_playlist", True)
+        mode = "smart" if keep_removed else "append_only"
+
+        lib = client.library_audio_paths(user_id)
+        if not lib:
+            log("ℹ Jellyfin-Library leer — bitte zuerst einen Scan ausführen")
+        index = _build_index(lib)
+
+        log(f"Vorschau — Jellyfin-Benutzer: '{jf_name}', Modus: {mode}")
+        log(f"  Vaultune-User: {vaultune_user}, {len(m3us)} Playlist(s)"); log("")
+
+        for m3u in m3us:
+            pl_name = m3u.stem
+            tracks = _read_m3u(m3u)
+            ids = []
+            for line in tracks:
+                hit = _find_match(line, index)
+                if hit: ids.append(hit)
+            matched = len(ids); missing = len(tracks) - matched
+
+            existing = client.find_playlist(user_id, pl_name)
+            if not existing:
+                log(f"  '{pl_name}': NEU ({matched} gematcht, {missing} fehlend)")
+                continue
+
+            current_items = client.get_playlist_items(existing["Id"], user_id)
+            current_ids = [it["Id"] for it in current_items]
+            prev = sync_state.get(pl_name, [])
+            final_ids, added, removed, manual = _merge_ids(
+                current_ids, ids, prev, mode
+            )
+            if final_ids == current_ids:
+                log(f"  '{pl_name}': unverändert ({len(current_ids)} Tracks, "
+                    f"{manual} manuell)")
+            else:
+                extra = f", {manual} manuell erhalten" if manual else ""
+                log(f"  '{pl_name}': +{added} / -{removed} "
+                    f"({len(current_ids)} → {len(final_ids)}{extra})")
+
+        vaultune_names = {m.stem.lower() for m in m3us}
+        orphans = [pl["Name"] for pl in client.list_playlists(user_id)
+                   if pl["Name"].lower() not in vaultune_names]
+        if orphans:
+            log("")
+            log(f"ℹ {len(orphans)} Jellyfin-Playlist(s) ohne Vaultune-Quelle "
+                f"(werden NICHT angefasst):")
+            for n in orphans[:10]: log(f"    - {n}")
+    except Exception as e:
+        log(f"✗ {e}")
+
+def discover_spotify_playlists(cfg, user_name):
+    """Sucht öffentliche Spotify-Playlists. Returns (added, total, message)."""
+    u = cfg.get_user(user_name)
+    if not u: return 0, 0, "Nutzer nicht gefunden."
+    uname = u.get("spotify_username", "")
+    if not uname:
+        return 0, 0, "Kein Spotify-Username gesetzt (Tab 'Profil')."
+    found, err = fetch_spotify_playlists(uname)
+    if found is None:
+        return 0, 0, (f"Profil '{uname}' nicht erreichbar: {err}\n"
+                      "Nur öffentliche Playlists können erkannt werden.")
+    if not found:
+        return 0, 0, (f"Keine öffentlichen Playlists für '{uname}'.\n"
+                      "Private Playlists bitte manuell hinzufügen.")
+    accs = u["accounts"].get("spotify", [])
+    label = accs[0]["label"] if accs else "default"
+    added = 0
+    for url in found:
+        if not any(p["url"] == url for p in u["playlists"]):
+            pname = url.rstrip("/").split("/")[-1][:30]
+            cfg.add_playlist(user_name, f"Auto-{pname}", "spotify", label, url)
+            added += 1
+    return added, len(found), f"{added} neue(s) aus {len(found)} Playlist(s) hinzugefügt."
 
 # ---------- Update Flow ----------
 def update_user(cfg, user_name, log=print,
@@ -1229,23 +1482,20 @@ def run_gui():
                     ("jellyfin", "🎬", "Jellyfin"), ("settings", "⚙", "Einstellungen")]:
         nav_btn(k, i, l)
 
-    # ---------- Download Tab (vereinfacht) ----------
+    # ---------- Download Tab ----------
     f_dl = ttk.Frame(content, padding=24); views["download"] = f_dl
     ttk.Label(f_dl, text="Sync", style="H1.TLabel").pack(anchor="w")
     ttk.Label(f_dl, text="Nutzer wählen und Synchronisation starten.",
               style="Muted.TLabel").pack(anchor="w", pady=(2, 16))
-
     dl_user_var = tk.StringVar()
     ttk.Label(f_dl, text="Nutzer:", style="Bold.TLabel").pack(anchor="w")
     dl_user_cb = ttk.Combobox(f_dl, textvariable=dl_user_var, state="readonly")
     dl_user_cb.pack(fill="x", pady=(2, 12))
-
     hint_frame = ttk.Frame(f_dl); hint_frame.pack(fill="x", pady=(0, 12))
     ttk.Label(hint_frame, text="ℹ Aktionen werden aus den Einstellungen gelesen.",
               style="Muted.TLabel").pack(side="left")
     ttk.Button(hint_frame, text="⚙ Einstellungen",
                command=lambda: show_view("settings")).pack(side="right")
-
     btn_row = ttk.Frame(f_dl); btn_row.pack(fill="x", pady=(0, 12))
     btn_run = ttk.Button(btn_row, text="▶ Sync starten", style="Accent.TButton")
     btn_run.pack(side="left")
@@ -1253,7 +1503,6 @@ def run_gui():
                command=lambda: _open_picard()).pack(side="left", padx=(6, 0))
     status_lbl = ttk.Label(btn_row, text="Bereit", style="Muted.TLabel")
     status_lbl.pack(side="left", padx=(14, 0))
-
     dl_log = tk.Text(f_dl, height=14, font=("Consolas", 9),
                      bg="#0F172A", fg="#E2E8F0", state="disabled")
     dl_log.pack(fill="both", expand=True)
@@ -1276,8 +1525,7 @@ def run_gui():
     def start_sync():
         name = dl_user_var.get()
         if not name:
-            messagebox.showerror("Fehler", "Bitte einen Nutzer auswählen.")
-            return
+            messagebox.showerror("Fehler", "Bitte einen Nutzer auswählen."); return
         med = cfg.settings.get("opt_mediathek", True)
         pl = cfg.settings.get("opt_playlists", True)
         do_scan = cfg.settings.get("scan_after_download", True)
@@ -1363,7 +1611,7 @@ def run_gui():
             prog = f"{t.actual}/{t.expected}" if t.expected is not None else f"{t.actual}/?"
             job_tree.insert("", "end", iid=t.id, values=(t.user, t.source, t.kind, t.name, t.status, prog))
 
-    # ---------- Users Tab (wie v12) ----------
+    # ---------- Users Tab ----------
     f_users = ttk.Frame(content, padding=24); views["users"] = f_users
     ttk.Label(f_users, text="Nutzer", style="H1.TLabel").pack(anchor="w")
     ttk.Label(f_users, text="Mehrere Accounts, Mediatheken und Playlists pro Nutzer.",
@@ -1373,8 +1621,24 @@ def run_gui():
     users_tree = ttk.Treeview(left, columns=("name",), show="headings", height=20, selectmode="browse")
     users_tree.heading("name", text="Nutzer"); users_tree.column("name", width=200)
     users_tree.pack(fill="y", expand=True)
-    ttk.Button(left, text="➕ Nutzer", command=lambda: add_user_dialog()).pack(fill="x", pady=(8, 0))
-    ttk.Button(left, text="🗑 Entfernen", command=lambda: remove_user()).pack(fill="x", pady=(4, 0))
+
+    # Inline-Add (kein Dialog)
+    ttk.Label(left, text="Neuer Nutzer:", style="Muted.TLabel").pack(anchor="w", pady=(10, 2))
+    new_user_var = tk.StringVar()
+    add_row = ttk.Frame(left); add_row.pack(fill="x", pady=(0, 6))
+    ttk.Entry(add_row, textvariable=new_user_var).pack(side="left", fill="x", expand=True)
+    def add_user_inline():
+        name = new_user_var.get().strip()
+        if not name:
+            messagebox.showinfo("Info", "Name eingeben."); return
+        if name in cfg.users:
+            messagebox.showinfo("Info", f"'{name}' existiert bereits."); return
+        cfg.add_user(name); new_user_var.set("")
+        refresh_users(select=name); refresh_dl_users()
+    ttk.Button(add_row, text="➕", width=3, command=add_user_inline).pack(side="left", padx=(4, 0))
+    ttk.Button(left, text="🗑 Ausgewählten entfernen",
+               command=lambda: remove_user()).pack(fill="x", pady=(4, 0))
+
     right = ttk.Frame(body); right.pack(side="left", fill="both", expand=True)
     nb = ttk.Notebook(right); nb.pack(fill="both", expand=True)
 
@@ -1466,11 +1730,6 @@ def run_gui():
     def on_user_select(e=None):
         sel = _sel_user()
         if sel: _refresh_user_tabs(sel)
-
-    def add_user_dialog():
-        name = simpledialog.askstring("Neuer Nutzer", "Name:")
-        if not name: return
-        cfg.add_user(name); refresh_users(select=name); refresh_dl_users()
 
     def remove_user():
         sel = _sel_user()
@@ -1564,20 +1823,11 @@ def run_gui():
     def discover_playlists():
         name = _sel_user()
         if not name: return
-        u = cfg.get_user(name); uname = u.get("spotify_username", "")
-        if not uname: messagebox.showinfo("Info", "Spotify-Username fehlt."); return
-        found, err = fetch_spotify_playlists(uname)
-        if found is None: messagebox.showwarning("Warnung", err); return
-        accs = u["accounts"].get("spotify", [])
-        label = accs[0]["label"] if accs else "default"
-        added = 0
-        for url in found:
-            if not any(p["url"] == url for p in u["playlists"]):
-                pname = url.rstrip("/").split("/")[-1][:30]
-                cfg.add_playlist(name, f"Auto-{pname}", "spotify", label, url)
-                added += 1
-        messagebox.showinfo("Fertig", f"{added} neue Playlist(s).")
-        _refresh_user_tabs(name)
+        def worker():
+            added, total, msg = discover_spotify_playlists(cfg, name)
+            root.after(0, lambda: messagebox.showinfo("Discovery", msg))
+            root.after(0, lambda: _refresh_user_tabs(name))
+        threading.Thread(target=worker, daemon=True).start()
 
     def save_username(field, value):
         name = _sel_user()
@@ -1654,8 +1904,16 @@ def run_gui():
         if not vu: messagebox.showinfo("Info", "Nutzer im Sync-Tab wählen."); return
         threading.Thread(target=lambda: jellyfin_sync_user(cfg, vu, log=jf_log_append, scan_first=True),
                          daemon=True).start()
-    ttk.Button(f_jf, text="🎬 Jellyfin-Sync starten (mit Scan)",
-               style="Accent.TButton", command=jf_sync_click).pack(anchor="w", pady=(10, 0))
+    def jf_preview_click():
+        vu = dl_user_var.get()
+        if not vu: messagebox.showinfo("Info", "Nutzer im Sync-Tab wählen."); return
+        threading.Thread(target=lambda: preview_jellyfin_link(cfg, vu, jf_log_append),
+                         daemon=True).start()
+    btn_row_jf = ttk.Frame(f_jf); btn_row_jf.pack(fill="x", pady=(10, 0))
+    ttk.Button(btn_row_jf, text="🔍 Was würde passieren?",
+               command=jf_preview_click).pack(side="left")
+    ttk.Button(btn_row_jf, text="🎬 Jellyfin-Sync starten (mit Scan)",
+               style="Accent.TButton", command=jf_sync_click).pack(side="left", padx=(6, 0))
     refresh_jf_map()
 
     # ---------- Export Tab ----------
@@ -1705,16 +1963,15 @@ def run_gui():
     ttk.Button(f_exp, text="📦 Export starten", style="Accent.TButton",
                command=do_export).pack(anchor="w", pady=(10, 0))
 
-    # ---------- Settings Tab (Sub-Tabs: Aktionen, Pfade, Cron, Tools) ----------
+    # ---------- Settings Tab ----------
     f_set = ttk.Frame(content, padding=24); views["settings"] = f_set
     ttk.Label(f_set, text="Einstellungen", style="H1.TLabel").pack(anchor="w")
     ttk.Label(f_set, text="Alle Aktionen und Pfade an einem Ort.",
               style="Muted.TLabel").pack(anchor="w", pady=(2, 16))
 
-    sub_nb = ttk.Notebook(f_set)
-    sub_nb.pack(fill="both", expand=True)
+    sub_nb = ttk.Notebook(f_set); sub_nb.pack(fill="both", expand=True)
 
-    # -- Sub-Tab: Aktionen
+    # Aktionen
     tab_act = ttk.Frame(sub_nb, padding=12); sub_nb.add(tab_act, text="Aktionen")
     ttk.Label(tab_act, text="Was beim Sync ausgeführt wird:",
               style="Bold.TLabel").pack(anchor="w", pady=(0, 8))
@@ -1731,7 +1988,7 @@ def run_gui():
     ttk.Checkbutton(tab_act, text="Jellyfin-Playlists aktualisieren (nach Scan)", variable=opt_jf_var).pack(anchor="w", pady=2)
     ttk.Checkbutton(tab_act, text="Scan pro Download (statt einmal am Ende)", variable=opt_per_dl_var).pack(anchor="w", pady=(8, 2))
 
-    # -- Sub-Tab: Pfade + Defaults
+    # Pfade + Defaults
     tab_paths = ttk.Frame(sub_nb, padding=12); sub_nb.add(tab_paths, text="Pfade & Defaults")
     ttk.Label(tab_paths, text="Pfade", style="Bold.TLabel").pack(anchor="w", pady=(0, 6))
     set_music_var = tk.StringVar(value=cfg.settings.get("music_root", ""))
@@ -1752,10 +2009,17 @@ def run_gui():
     man_var = tk.StringVar(value=cfg.settings.get("manual_file_action", "keep"))
     ttk.Combobox(tab_paths, textvariable=man_var, state="readonly",
                  values=["keep", "move_removed", "delete", "ask", "ignore"]).pack(anchor="w", pady=(2, 10))
-    ttk.Label(tab_paths, text="Entfernte Titel:").pack(anchor="w")
-    rem_var = tk.StringVar(value=cfg.settings.get("on_track_removed", "keep_file"))
+    ttk.Label(tab_paths, text="Entfernte Titel — Datei-Aktion:").pack(anchor="w")
+    rem_var = tk.StringVar(value=cfg.settings.get("on_track_removed_file", "keep_file"))
     ttk.Combobox(tab_paths, textvariable=rem_var, state="readonly",
-                 values=["keep_file", "move_removed", "delete"]).pack(anchor="w", pady=(2, 10))
+                 values=["keep_file", "move_removed", "delete"]).pack(anchor="w", pady=(2, 6))
+    rem_local_var = tk.BooleanVar(value=cfg.settings.get("on_track_removed_from_local_playlist", True))
+    rem_jf_var = tk.BooleanVar(value=cfg.settings.get("on_track_removed_from_jellyfin_playlist", True))
+    ttk.Checkbutton(tab_paths, text="Auch aus lokaler Playlist (.m3u8) entfernen",
+                    variable=rem_local_var).pack(anchor="w", pady=1)
+    ttk.Checkbutton(tab_paths, text="Auch aus Jellyfin-Playlist entfernen "
+                                    "(aus = append-only, nichts wird gelöscht)",
+                    variable=rem_jf_var).pack(anchor="w", pady=(1, 10))
     ttk.Label(tab_paths, text="Scan-Timeout (Sekunden):").pack(anchor="w")
     st_var = tk.StringVar(value=str(cfg.settings.get("scan_timeout", 300)))
     ttk.Entry(tab_paths, textvariable=st_var, width=10).pack(anchor="w", pady=(2, 0))
@@ -1770,7 +2034,9 @@ def run_gui():
         cfg.settings["music_root"] = set_music_var.get().strip()
         cfg.settings["playlist_root"] = set_play_var.get().strip() or set_music_var.get().strip()
         cfg.settings["manual_file_action"] = man_var.get()
-        cfg.settings["on_track_removed"] = rem_var.get()
+        cfg.settings["on_track_removed_file"] = rem_var.get()
+        cfg.settings["on_track_removed_from_local_playlist"] = rem_local_var.get()
+        cfg.settings["on_track_removed_from_jellyfin_playlist"] = rem_jf_var.get()
         try: cfg.settings["scan_timeout"] = int(st_var.get())
         except ValueError: pass
         cfg.save()
@@ -1779,7 +2045,7 @@ def run_gui():
     ttk.Button(tab_paths, text="💾 Einstellungen speichern",
                style="Accent.TButton", command=save_settings).pack(anchor="w", pady=(14, 0))
 
-    # -- Sub-Tab: Cron
+    # Cron
     tab_cron = ttk.Frame(sub_nb, padding=12); sub_nb.add(tab_cron, text="Cron")
     ttk.Label(tab_cron, text="Automatischer täglicher Sync",
               style="Bold.TLabel").pack(anchor="w", pady=(0, 6))
@@ -1788,7 +2054,6 @@ def run_gui():
         text=f"Aktuell: {cur_cron or 'nicht aktiv'}",
         style="Muted.TLabel", wraplength=600)
     cron_status_lbl.pack(anchor="w", pady=(0, 10))
-
     cron_frame = ttk.Frame(tab_cron); cron_frame.pack(fill="x", pady=(0, 8))
     ttk.Label(cron_frame, text="Stunde (0-23):").pack(side="left")
     cron_h_var = tk.StringVar(value="4")
@@ -1797,7 +2062,6 @@ def run_gui():
     cron_m_var = tk.StringVar(value="0")
     ttk.Entry(cron_frame, textvariable=cron_m_var, width=4).pack(side="left", padx=(4, 12))
     ttk.Label(cron_frame, text="→ täglich um HH:MM").pack(side="left")
-
     def set_cron():
         try:
             h = int(cron_h_var.get()); m = int(cron_m_var.get())
@@ -1810,25 +2074,22 @@ def run_gui():
             cron_status_lbl.config(text=f"Aktuell: {line}")
         else:
             messagebox.showerror("Fehler", "Cronjob konnte nicht gesetzt werden.")
-
     def del_cron():
         if _remove_cron():
             messagebox.showinfo("OK", "Cronjob entfernt.")
             cron_status_lbl.config(text="Aktuell: nicht aktiv")
         else:
             messagebox.showerror("Fehler", "Cronjob konnte nicht entfernt werden.")
-
     btn_cron = ttk.Frame(tab_cron); btn_cron.pack(fill="x", pady=(4, 0))
     ttk.Button(btn_cron, text="Cronjob setzen", command=set_cron).pack(side="left")
     ttk.Button(btn_cron, text="Cronjob entfernen", command=del_cron).pack(side="left", padx=(6, 0))
-
     ttk.Separator(tab_cron, orient="horizontal").pack(fill="x", pady=12)
     ttk.Label(tab_cron,
               text="Hinweis: Der Cronjob führt 'Vaultune.py update --all' aus und\n"
                    "verwendet alle aktuellen Einstellungen (Aktionen, Pfade, Jellyfin).",
               style="Muted.TLabel", justify="left").pack(anchor="w")
 
-    # -- Sub-Tab: Tools
+    # Tools
     tab_tools = ttk.Frame(sub_nb, padding=12); sub_nb.add(tab_tools, text="Tools")
     ttk.Label(tab_tools, text="Abhängigkeiten", style="Bold.TLabel").pack(anchor="w", pady=(0, 8))
     for tool, label in [("gamdl", "gamdl"), ("spotdl", "spotdl"), ("yt-dlp", "yt-dlp")]:
@@ -1858,10 +2119,8 @@ def run_gui():
 def cli_main(argv=None):
     p = argparse.ArgumentParser(prog=APP_NAME, description=f"{APP_NAME} {VERSION}")
     sub = p.add_subparsers(dest="cmd")
-
     sub.add_parser("setup", help="Ersteinrichtung erneut ausführen")
     sub.add_parser("list-users")
-
     pa = sub.add_parser("add-user"); pa.add_argument("name")
     pa.add_argument("--apple-account", action="append", default=[])
     pa.add_argument("--spotify-account", action="append", default=[])
@@ -1872,9 +2131,7 @@ def cli_main(argv=None):
     pa.add_argument("--playlist", action="append", default=[])
     pa.add_argument("--spotify-username", default="")
     pa.add_argument("--picard", action="store_true")
-
     pr = sub.add_parser("remove-user"); pr.add_argument("name")
-
     ps = sub.add_parser("sync")
     ps.add_argument("user", nargs="?"); ps.add_argument("--all", action="store_true")
     ps.add_argument("--only", default="")
@@ -1882,20 +2139,19 @@ def cli_main(argv=None):
     ps.add_argument("--only-playlists", action="store_true")
     ps.add_argument("--only-check", action="store_true")
     ps.add_argument("--only-jellyfin", action="store_true")
-
     pe = sub.add_parser("export")
     pe.add_argument("user", nargs="?"); pe.add_argument("--all", action="store_true")
     pe.add_argument("--music-root", required=True)
     pe.add_argument("--playlist-root", default="")
     pe.add_argument("--force", action="store_true"); pe.add_argument("--auto-map", action="store_true")
-
     pc = sub.add_parser("check")
     pc.add_argument("user", nargs="?"); pc.add_argument("--all", action="store_true")
-
     pj = sub.add_parser("jellyfin-sync")
     pj.add_argument("user", nargs="?"); pj.add_argument("--all", action="store_true")
     pj.add_argument("--no-scan", action="store_true")
-
+    pprev = sub.add_parser("preview-jellyfin",
+                           help="Zeigt was der nächste Jellyfin-Sync tun würde")
+    pprev.add_argument("user", nargs="?"); pprev.add_argument("--all", action="store_true")
     pu = sub.add_parser("update", help="Full: Download → Scan → Jellyfin-Sync")
     pu.add_argument("user", nargs="?"); pu.add_argument("--all", action="store_true")
     pu.add_argument("--only-mediathek", action="store_true")
@@ -1903,7 +2159,6 @@ def cli_main(argv=None):
     pu.add_argument("--no-scan", action="store_true")
     pu.add_argument("--no-jellyfin", action="store_true")
     pu.add_argument("--scan-per-download", action="store_true")
-
     pp = sub.add_parser("open-picard"); pp.add_argument("user")
     sub.add_parser("gui")
 
@@ -1951,8 +2206,7 @@ def cli_main(argv=None):
         if args.spotify_username: cfg.get_user(args.name)["spotify_username"] = args.spotify_username
         if args.picard: cfg.get_user(args.name)["picard_after_sync"] = True
         cfg.save()
-        print(f"✓ Nutzer '{args.name}' gespeichert.")
-        return 0
+        print(f"✓ Nutzer '{args.name}' gespeichert."); return 0
     if args.cmd == "remove-user":
         ok = cfg.remove_user(args.name)
         print(("✓ entfernt" if ok else "✗ nicht gefunden")); return 0 if ok else 1
@@ -1993,6 +2247,13 @@ def cli_main(argv=None):
         if not names: print("Nutzer angeben oder --all."); return 1
         for name in names:
             jellyfin_sync_user(cfg, name, log=print, scan_first=not args.no_scan)
+        return 0
+    if args.cmd == "preview-jellyfin":
+        names = [args.user] if args.user else (list(cfg.users.keys()) if args.all else [])
+        if not names: print("Nutzer angeben oder --all."); return 1
+        for name in names:
+            print(f"\n=== Vorschau: {name} ===")
+            preview_jellyfin_link(cfg, name, log=print)
         return 0
     if args.cmd == "update":
         names = [args.user] if args.user else (list(cfg.users.keys()) if args.all else [])
