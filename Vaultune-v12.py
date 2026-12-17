@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-Vaultune 19.0 — Final
+Vaultune 20.0 — Final
 =====================
-Ziel: Jellyfin-first, lokale Struktur pro Nutzer, sauberer Abgleich,
-      kein Sync-Button, alles über GUI.
+Jellyfin-first, lokale Struktur pro Nutzer, sauberer Abgleich,
+kein Sync-Button, alles über GUI.
 
 Erster Start (GUI-Setup):
     python3 Vaultune.py
@@ -15,41 +15,19 @@ Erster Start (GUI-Setup):
 
 Danach:
     python3 Vaultune.py                  → GUI (Home = Live-Status)
-    python3 Vaultune.py update --all     → Cron-Aufruf: prüft alles, lädt fehlende,
-                                            schreibt M3U8, Jellyfin-Sync, State
+    python3 Vaultune.py update --all     → Cron-Aufruf
+    python3 Vaultune.py state --all      → Live-Status im Terminal
     python3 Vaultune.py --help
 
-Ordnerstruktur:
-    <music_root>/<user>/
-      ├── songs/<artist>/<album>/<track>. <title>.<ext>
-      ├── playlists/<label>.m3u8
-      └── state.json   (Live-Status für GUI)
-
-Was "Nutzer hinzufügen" macht:
-    - Jellyfin-Modus: User aus Server-Liste wählen → lokal angelegt + verknüpft
-    - Lokal-Modus: Name eingeben → lokal, kein Jellyfin
-
-Was "Quelle hinzufügen" macht:
-    - Mediathek (Apple Token / Spotify Cookies) → eigene "Mediathek.m3u8"
-    - Profil (Spotify User-URL) → öffentliche Playlists werden aufgelöst
-    - Playlist (URL) → einzelne Playlist
-    - Jellyfin-Playlists → automatisch erkannt (read-only, im Hintergrund)
-
-Live-Status (Home-Tab) — pro Playlist:
-    In Source │ Geladen │ Fehlend │ Entfernt │ Status
-    Doppelklick → Detail-Dialog (Fehlend / Entfernt-Listen)
-    User-Ebene → "Nur lokal" Panel (Dateien in keiner Quelle)
-
-Kein Sync-Button:
-    - Quelle hinzufügen → sofort prüfen + fehlende laden (im Hintergrund)
-    - Cron → volle Aktualisierung
-    - Home: kleines 🔄 → manueller Refresh (optional)
+Fixes v20 vs v19:
+    * Cross-Source-Schutz: Titel werden nur gelöscht wenn aus ALLEN Quellen weg
+    * "Nur lokal" zeigt keine False-Positives mehr (Pfad-basiertes Matching)
 """
 import argparse, json, os, re, shutil, subprocess, sys, threading, time
 import urllib.request, urllib.parse, urllib.error, uuid
 from pathlib import Path
 
-APP_NAME, VERSION = "Vaultune", "19.0"
+APP_NAME, VERSION = "Vaultune", "20.0"
 ACCENT, BG_MAIN, BG_SIDE = "#0D9488", "#F8FAFC", "#0F172A"
 TEXT_DARK, TEXT_MUTED = "#0F172A", "#64748B"
 AUDIO_EXTS = {".m4a", ".mp3", ".flac", ".ogg", ".opus", ".wav", ".aac"}
@@ -587,9 +565,8 @@ class Config:
         s.pop("playlist_root", None)
         s.pop("jellyfin_user_map", None)
         for uname, u in self.data.get("users", {}).items():
-            # jellyfin_user: None (lokal) oder Name (verknüpft)
             if "jellyfin_user" not in u:
-                u["jellyfin_user"] = None  # v18 → lokale Konvention
+                u["jellyfin_user"] = None
             u.setdefault("jellyfin_sync_state", {})
             u.setdefault("sources", [])
             for src in u["sources"]:
@@ -608,7 +585,6 @@ class Config:
     def get_user(self, name): return self.users.get(name)
 
     def add_user(self, name, jellyfin_user=None):
-        """jellyfin_user=None: lokal. jellyfin_user=<name>: verknüpft mit Jellyfin."""
         if name not in self.users:
             self.users[name] = {
                 "name": name,
@@ -700,7 +676,6 @@ def fetch_profile_playlists(service, url):
 # State Computation
 # ============================================================
 def get_jellyfin_playlist_tracks(cfg, user_name, src, log=print):
-    """Liest Track-Titel aus einer Jellyfin-Playlist (via API)."""
     url = cfg.settings.get("jellyfin_url", "")
     key = cfg.settings.get("jellyfin_api_key", "")
     if not url or not key: return []
@@ -737,13 +712,16 @@ def _build_songs_index(cfg, user_name):
     return idx
 
 def compute_user_state(cfg, user_name, log=print):
-    """Berechnet Live-Status: pro Quelle + User-weite local_only."""
+    """Berechnet Live-Status: pro Quelle + User-weite local_only.
+
+    v20 Fix: in_any_source nutzt Pfad statt Key (keine False-Positives bei local_only)
+    """
     u = cfg.get_user(user_name)
     if not u: return {"last_sync": 0, "playlists": {}, "local_only": []}
 
     index = _build_songs_index(cfg, user_name)
     state = {"last_sync": time.time(), "playlists": {}, "local_only": []}
-    in_any_source = set()
+    in_any_source = set()  # v20: Pfade (str) statt Key-Strings
 
     for src in u["sources"]:
         if src["type"] == "profile" or not src.get("active", True): continue
@@ -784,8 +762,7 @@ def compute_user_state(cfg, user_name, log=print):
             hit = index.get(t_norm) or index.get(t_title_only)
             if hit:
                 loaded += 1
-                in_any_source.add(t_norm)
-                in_any_source.add(t_title_only)
+                in_any_source.add(str(hit))  # v20: Pfad
             else:
                 missing.append({"title": t, "artist": ""})
 
@@ -806,16 +783,26 @@ def compute_user_state(cfg, user_name, log=print):
             "removed_from_source": removed_still_local,
         }
 
-    all_removed_set = set()
+    # v20 Fix: local_only — pro Datei prüfen ob in irgendeiner Quelle
+    all_removed_norm = set()
     for pl in state["playlists"].values():
         for t in pl.get("removed_from_source", []):
-            all_removed_set.add(normalize(t["title"]))
+            rt = t["title"]
+            all_removed_norm.add(normalize(rt))
+            all_removed_norm.add(normalize(rt.split(" - ")[-1] if " - " in rt else rt))
 
-    for key, path in index.items():
-        # Nur eindeutige Files (nicht 3× pro file)
-        if key in in_any_source or key in all_removed_set: continue
-        if any(item["path"] == str(path) for item in state["local_only"]): continue
-        state["local_only"].append({"title": path.stem, "path": str(path)})
+    songs_dir = cfg.songs_dir(user_name)
+    seen_paths = set()
+    for f in scan_audio(songs_dir):
+        p_str = str(f)
+        if p_str in seen_paths: continue
+        seen_paths.add(p_str)
+        if p_str in in_any_source: continue
+        artist, _, _, title = extract_meta(f)
+        if normalize(f"{artist} - {title}") in all_removed_norm: continue
+        if normalize(title) in all_removed_norm: continue
+        if normalize(f.stem) in all_removed_norm: continue
+        state["local_only"].append({"title": f.stem, "path": p_str})
 
     try:
         cfg.state_file(user_name).parent.mkdir(parents=True, exist_ok=True)
@@ -835,7 +822,6 @@ def load_user_state(cfg, user_name):
 # Jellyfin Playlist Auto-Discovery
 # ============================================================
 def discover_jellyfin_playlists(cfg, user_name, log=print):
-    """Erkennt Jellyfin-Playlists für den User und fügt sie als Quellen hinzu."""
     u = cfg.get_user(user_name)
     if not u: return 0
     jf_name = u.get("jellyfin_user")
@@ -1091,7 +1077,6 @@ def discover_profile(cfg, user_name, source_id, log=print):
     return added
 
 def _sync_source_download(cfg, user_name, src, log=print):
-    """Lädt fehlende Tracks für eine Quelle und sortiert sie in songs_dir ein."""
     if src["type"] == "profile" or src["service"] == "jellyfin":
         return
     songs_dir = cfg.songs_dir(user_name)
@@ -1128,7 +1113,6 @@ def _sync_source_download(cfg, user_name, src, log=print):
         log(f"✓ {moved} Datei(en) einsortiert")
 
 def _write_m3u8s(cfg, user_name, log=print):
-    """Schreibt M3U8 pro Label (Union über alle Quellen mit gleichem Label)."""
     u = cfg.get_user(user_name)
     if not u: return
     songs_dir = cfg.songs_dir(user_name)
@@ -1139,7 +1123,7 @@ def _write_m3u8s(cfg, user_name, log=print):
     by_label = {}
     for src in u["sources"]:
         if src["type"] == "profile" or not src.get("active", True): continue
-        if src["service"] == "jellyfin": continue  # Jellyfin ist Ziel, keine Quelle für M3U8
+        if src["service"] == "jellyfin": continue
         by_label.setdefault(src["label"], []).append(src)
 
     for label, sources in by_label.items():
@@ -1159,7 +1143,10 @@ def _write_m3u8s(cfg, user_name, log=print):
             log(f"  ✓ {sanitize(label)}.m3u8 ({len(matched)}/{len(all_titles)} Tracks)")
 
 def sync_user(cfg, user_name, only_source_ids=None, log=print):
-    """Vollständiger Sync: Discover → Download → M3U8 → State → Jellyfin."""
+    """Vollständiger Sync: Discover → Download → M3U8 → State → Jellyfin.
+
+    v20 Fix: Cross-Source-Schutz — Titel werden nur gelöscht wenn aus ALLEN Quellen weg.
+    """
     u = cfg.get_user(user_name)
     if not u: log(f"✗ Nutzer '{user_name}' nicht gefunden."); return
 
@@ -1177,11 +1164,12 @@ def sync_user(cfg, user_name, only_source_ids=None, log=print):
         log("→ Jellyfin-Playlists prüfen…")
         discover_jellyfin_playlists(cfg, user_name, log)
 
-    # 3) Pro Quelle: Track-Liste holen, gegen songs_dir matchen
+    # 3) Pro Quelle: Track-Liste holen, Removals sammeln
     log("→ Quellen prüfen…")
     index = _build_songs_index(cfg, user_name)
     source_tracks = {}
     to_download = []
+    removed_per_source = {}
 
     for src in u["sources"]:
         if src["type"] == "profile" or not src.get("active", True): continue
@@ -1203,8 +1191,7 @@ def sync_user(cfg, user_name, only_source_ids=None, log=print):
             new = set(titles)
             removed = list(old - new)
             if removed:
-                log(f"  '{src['label']}': {len(removed)} entfernt")
-                handle_removed_tracks(cfg, user_name, removed, log)
+                removed_per_source[src["id"]] = removed
             src["last_tracks"] = list(titles)
             all_seen = set(src.get("all_seen_tracks", [])) | new | old
             src["all_seen_tracks"] = list(all_seen)
@@ -1218,6 +1205,32 @@ def sync_user(cfg, user_name, only_source_ids=None, log=print):
             log(f"  '{src['label']}': {len(titles)} Tracks, {missing} fehlend")
             if missing > 0 and src["service"] != "jellyfin":
                 to_download.append(src)
+
+    # 3b) Removals global prüfen — nur entfernen wenn in KEINER Quelle mehr
+    if removed_per_source:
+        all_current_titles = set()
+        for titles in source_tracks.values():
+            all_current_titles.update(titles)
+        all_current_norm = {normalize(t) for t in all_current_titles}
+        all_current_title_only = {
+            normalize(t.split(" - ")[-1] if " - " in t else t)
+            for t in all_current_titles
+        }
+        for src_id, removed_list in removed_per_source.items():
+            truly_removed, still_elsewhere = [], []
+            for t in removed_list:
+                t_norm = normalize(t)
+                t_title = normalize(t.split(" - ")[-1] if " - " in t else t)
+                if t_norm in all_current_norm or t_title in all_current_title_only:
+                    still_elsewhere.append(t)
+                else:
+                    truly_removed.append(t)
+            src_label = next((s["label"] for s in u["sources"] if s["id"] == src_id), src_id)
+            if still_elsewhere:
+                log(f"  ℹ '{src_label}': {len(still_elsewhere)} Titel noch in anderen Quellen — bleiben")
+            if truly_removed:
+                log(f"  '{src_label}': {len(truly_removed)} endgültig entfernt")
+                handle_removed_tracks(cfg, user_name, truly_removed, log)
 
     # 4) Downloads
     if to_download:
@@ -1250,7 +1263,6 @@ def sync_user(cfg, user_name, only_source_ids=None, log=print):
         jellyfin_sync_user(cfg, user_name, log, scan_first=True)
 
 def sync_source_async(cfg, user_name, source_id, on_done=None, log=print):
-    """Synchronisiert eine einzelne Quelle im Hintergrund."""
     def worker():
         try:
             sync_user(cfg, user_name, only_source_ids=[source_id], log=log)
@@ -1449,11 +1461,8 @@ def cli_setup(cfg):
 # GUI Setup Wizard
 # ============================================================
 def gui_setup_wizard(parent, cfg):
-    """Modaler Setup-Wizard im GUI (mehrere Dialoge)."""
     import tkinter as tk
     from tkinter import ttk, messagebox, filedialog, simpledialog
-
-    result = {"ok": False}
 
     # -------- Schritt 1: Tools --------
     dlg1 = tk.Toplevel(parent); dlg1.title("Setup — Schritt 1: Tools")
@@ -1525,8 +1534,6 @@ def gui_setup_wizard(parent, cfg):
     test_lbl = ttk.Label(dlg2, text="", style="Muted.TLabel")
     test_lbl.pack(pady=(0, 8))
 
-    jf_result = {"ok": False, "users": []}
-
     def test_jf():
         url = jf_url_var.get().strip(); key = jf_key_var.get().strip()
         if not url or not key:
@@ -1534,12 +1541,9 @@ def gui_setup_wizard(parent, cfg):
         try:
             c = JellyfinClient(url, key)
             users = c.list_users()
-            jf_result["ok"] = True
-            jf_result["users"] = [u["Name"] for u in users]
-            test_lbl.config(text=f"✓ Verbunden — {len(users)} User: {', '.join(jf_result['users'][:6])}")
+            test_lbl.config(text=f"✓ Verbunden — {len(users)} User: {', '.join(u['Name'] for u in users[:6])}")
         except Exception as e:
             test_lbl.config(text=f"✗ {e}")
-            jf_result["ok"] = False
 
     def finish_jf():
         if jf_url_var.get().strip() and jf_key_var.get().strip():
@@ -1603,9 +1607,8 @@ def gui_setup_wizard(parent, cfg):
         ttk.Radiobutton(dlg4, text=f"Jellyfin-Nutzer (Server hat {len(jf_users_now)})",
                         variable=mode_var, value="jellyfin").pack(anchor="w", padx=20)
         jf_pick = tk.StringVar(value=jf_users_now[0])
-        jf_cb = ttk.Combobox(dlg4, textvariable=jf_pick, values=jf_users_now,
-                             state="readonly")
-        jf_cb.pack(fill="x", padx=20, pady=(2, 10))
+        ttk.Combobox(dlg4, textvariable=jf_pick, values=jf_users_now,
+                     state="readonly").pack(fill="x", padx=20, pady=(2, 10))
         ttk.Radiobutton(dlg4, text="Lokaler Nutzer (kein Jellyfin-Link)",
                         variable=mode_var, value="local").pack(anchor="w", padx=20)
     else:
@@ -1663,10 +1666,7 @@ def gui_setup_wizard(parent, cfg):
                command=finish_cron).pack(pady=(0, 20))
     parent.wait_window(dlg5)
 
-    # Neuen User direkt anwählen
-    if cfg.users:
-        return list(cfg.users.keys())[0]
-    return None
+    return list(cfg.users.keys())[0] if cfg.users else None
 
 # ============================================================
 # GUI Main
@@ -1704,13 +1704,11 @@ def run_gui():
     s.configure("Muted.TLabel", foreground=TEXT_MUTED)
     s.configure("Treeview", rowheight=30)
 
-    # --- Erst-Setup im GUI falls nötig ---
     if needs_setup(cfg):
         root.withdraw()
         gui_setup_wizard(root, cfg)
         root.deiconify()
 
-    # --- Sidebar ---
     side = tk.Frame(root, bg=BG_SIDE, width=210)
     side.pack(side="left", fill="y"); side.pack_propagate(False)
     tk.Label(side, text="🎵", bg=BG_SIDE, fg="#2DD4BF",
@@ -1783,7 +1781,6 @@ def run_gui():
     ov_status_lbl = ttk.Label(ov_status_row, text="", style="Muted.TLabel")
     ov_status_lbl.pack(side="left")
 
-    # Playlist-Tabelle
     ov_tree_wrap = ttk.Frame(f_ov); ov_tree_wrap.pack(fill="both", expand=True)
     cols = ("label", "service", "in_source", "loaded", "missing", "removed", "status")
     ov_tree = ttk.Treeview(ov_tree_wrap, columns=cols, show="headings",
@@ -1795,12 +1792,10 @@ def run_gui():
         ov_tree.heading(c, text=h); ov_tree.column(c, width=w, anchor="w")
     ov_tree.pack(fill="both", expand=True)
 
-    # Legende
     leg = ttk.Frame(f_ov); leg.pack(fill="x", pady=(4, 12))
     ttk.Label(leg, text="ℹ Doppelklick auf Zeile → Details (Fehlend / Entfernt)",
               style="Muted.TLabel").pack(side="left")
 
-    # Nur-lokal Panel
     lo_frame = ttk.LabelFrame(f_ov, text="Nur lokal (in keiner Quelle)", padding=8)
     lo_frame.pack(fill="x", pady=(8, 0))
     lo_count = ttk.Label(lo_frame, text="0 Datei(en)", style="Bold.TLabel")
@@ -1809,7 +1804,6 @@ def run_gui():
     lo_tree.heading("title", text="Titel"); lo_tree.column("title", width=600)
     lo_tree.pack(fill="x", pady=(4, 0))
 
-    # Log
     ov_log = tk.Text(f_ov, height=6, font=("Consolas", 9),
                      bg="#0F172A", fg="#E2E8F0", state="disabled")
     ov_log.pack(fill="x", pady=(8, 0))
@@ -2005,7 +1999,6 @@ def run_gui():
                 f"Service ({'/'.join(SERVICES.keys())}):",
                 initialvalue="spotify", parent=root)
             if not svc or svc not in SERVICES or svc == "jellyfin": return
-            # Prüfe ob schon eine Mediathek existiert
             existing_med = [s for s in u["sources"] if s["type"] == "mediathek"]
             if existing_med:
                 if not messagebox.askyesno("Konflikt",
@@ -2027,7 +2020,6 @@ def run_gui():
             messagebox.showinfo("Hinzugefügt",
                 f"Mediathek '{label}' hinzugefügt.\n"
                 "Fehlende Tracks werden im Hintergrund geladen.", parent=root)
-            # Sync im Hintergrund
             sync_source_async(cfg, u_name, src["id"],
                 on_done=lambda: root.after(0, refresh_sources),
                 log=ov_log_append)
@@ -2143,10 +2135,7 @@ def run_gui():
         usr_tree.delete(*usr_tree.get_children())
         for name, u in cfg.users.items():
             jf = u.get("jellyfin_user")
-            if jf:
-                typ = f"🎬 Jellyfin: {jf}"
-            else:
-                typ = "📍 Lokal"
+            typ = f"🎬 Jellyfin: {jf}" if jf else "📍 Lokal"
             usr_tree.insert("", "end", iid=name,
                 values=(name, typ, len(u.get("sources", []))))
 
@@ -2220,7 +2209,6 @@ def run_gui():
             refresh_users_tab()
             refresh_overview()
             refresh_sources()
-            # Jellyfin-Playlists automatisch erkennen
             if result["jf"]:
                 def worker():
                     discover_jellyfin_playlists(cfg, result["name"], ov_log_append)
@@ -2421,20 +2409,16 @@ def run_gui():
             refresh_overview(); refresh_sources(); refresh_users_tab()
     ttk.Button(tab_tools, text="🧙 Einrichtung erneut starten",
                command=rerun_setup).pack(anchor="w", pady=(0, 6))
-    ttk.Button(tab_tools, text="🗑 Konfiguration zurücksetzen",
-               command=lambda: reset_config()).pack(anchor="w")
     def reset_config():
         if not messagebox.askyesno("Zurücksetzen",
             "Wirklich alles zurücksetzen?\n(Config, Nutzer, Quellen — Ordner bleiben)"):
             return
-        global cfg
-        cfg = Config()
         if CONFIG_FILE.exists(): CONFIG_FILE.unlink()
-        cfg = Config()
         messagebox.showinfo("OK", "Zurückgesetzt. Bitte Neustart.")
         root.destroy()
+    ttk.Button(tab_tools, text="🗑 Konfiguration zurücksetzen",
+               command=reset_config).pack(anchor="w")
 
-    # --- Initial refresh ---
     refresh_overview()
     refresh_sources()
     refresh_users_tab()
