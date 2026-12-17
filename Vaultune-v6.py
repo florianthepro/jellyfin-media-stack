@@ -929,6 +929,80 @@ def update_user(cfg, user_name, log=print,
             jellyfin_sync_user(cfg, user_name, log=log, scan_first=False)
     log(f"✓ Update abgeschlossen für '{user_name}'")
     return True
+def ensure_tkinter():
+    """Stellt sicher, dass tkinter verfügbar ist.
+    Installiert python3-tk bei Bedarf auf Debian/Ubuntu (pkexec/sudo)."""
+    try:
+        import tkinter  # noqa: F401
+        return True
+    except ImportError:
+        pass
+
+    if sys.platform != "linux":
+        print("⚠ Tkinter nicht verfügbar — bitte Python mit Tk installieren.")
+        return False
+
+    if not shutil.which("apt-get"):
+        print("⚠ Tkinter fehlt und apt-get nicht gefunden.")
+        print("  Bitte manuell: sudo apt-get install python3-tk")
+        return False
+
+    print("ℹ Tkinter fehlt — installiere python3-tk…")
+
+    apt_install = ["apt-get", "install", "-y", "python3-tk"]
+    candidates = []
+    if os.geteuid() == 0:
+        candidates.append(apt_install)
+    else:
+        if shutil.which("pkexec"):
+            candidates.append(["pkexec"] + apt_install)
+        if shutil.which("sudo"):
+            candidates.append(["sudo"] + apt_install)
+
+    if not candidates:
+        print("✗ Keine Möglichkeit, Admin-Rechte anzufordern (pkexec/sudo fehlen).")
+        print("  Bitte manuell: sudo apt-get install python3-tk")
+        return False
+
+    for cmd in candidates:
+        print(f"  → {' '.join(cmd)}")
+        try:
+            r = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+        except subprocess.TimeoutExpired:
+            print("  Timeout — versuche nächste Methode…")
+            continue
+        except Exception as e:
+            print(f"  Fehler: {e}")
+            continue
+
+        if r.returncode != 0:
+            err_lines = (r.stderr or r.stdout or "").strip().splitlines()
+            if err_lines:
+                print(f"  Fehler: {err_lines[-1]}")
+            continue
+
+        # Verifikation in frischem Subprozess (umgeht sys.modules-Cache)
+        check = subprocess.run([sys.executable, "-c", "import tkinter"],
+                               capture_output=True, timeout=10)
+        if check.returncode != 0:
+            print("✗ Paket installiert, aber Import fehlgeschlagen.")
+            continue
+
+        # In-Process-Import versuchen
+        try:
+            import importlib
+            importlib.invalidate_caches()
+            import tkinter  # noqa: F401
+            print("✓ python3-tk installiert.")
+            return True
+        except ImportError:
+            print("✓ python3-tk installiert — Neustart erforderlich.")
+            print("  Bitte Skript erneut starten.")
+            return False
+
+    print("✗ Automatische Installation fehlgeschlagen.")
+    print("  Bitte manuell: sudo apt-get install python3-tk")
+    return False
 
 # ---------- GUI ----------
 def run_gui():
