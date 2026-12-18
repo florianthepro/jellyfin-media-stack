@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
 """
+# Im Ordner wo das Script liegt:
+python3 -m py_compile vaultune.py     # Syntax-Check
+python3 vaultune.py                    # Setup-Wizard → Haupt-GUI
+
 Vaultune v28.0 - Jellyfin Music Sync (single file)
 Config/state/log in same folder as script.
 """
