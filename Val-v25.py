@@ -1,5 +1,31 @@
 #!/usr/bin/env python3
 """
+RuntimeError: main thread is not in main loop
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/usr/lib/python3.13/threading.py", line 1043, in _bootstrap_inner
+    self.run()
+    ~~~~~~~~^^
+  File "/usr/lib/python3.13/threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/tcsoc/Documents/Val-v25.py", line 1272, in worker
+    log_to_dlg(f"✗ {e}")
+    ~~~~~~~~~~^^^^^^^^^^
+  File "/home/tcsoc/Documents/Val-v25.py", line 1266, in log_to_dlg
+    tmp_root.after(0, _do)
+    ~~~~~~~~~~~~~~^^^^^^^^
+  File "/usr/lib/python3.13/tkinter/__init__.py", line 876, in after
+    name = self._register(callit)
+  File "/usr/lib/python3.13/tkinter/__init__.py", line 1701, in _register
+    self.tk.createcommand(name, f)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+RuntimeError: main thread is not in main loop
+
+
+
 Vaultune 5.0 — Local Sync Tool (final)
 =======================================
 Ausführbar machen:  chmod +x Vaultune.py
