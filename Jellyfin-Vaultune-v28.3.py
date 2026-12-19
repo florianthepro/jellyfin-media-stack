@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
-Vaultune v28.2 - Jellyfin Music Sync (single file, single window)
-Config/state/log in same folder as script.
+# Im Ordner wo das Script liegt
+python3 -m py_compile vaultune.py    # muss still durchlaufen
+python3 vaultune.py
 """
 import os, sys, json, re, time, shutil, hashlib, threading, subprocess, tempfile
 import urllib.request, urllib.parse, urllib.error
@@ -26,7 +27,7 @@ for _p in [str(Path.home() / ".local" / "bin"), str(Path.home() / "bin")]:
     if _p not in os.environ.get("PATH", "").split(os.pathsep):
         os.environ["PATH"] = _p + os.pathsep + os.environ.get("PATH", "")
 
-APP, VERSION = "Vaultune", "28.2"
+APP, VERSION = "Vaultune", "28.3"
 
 BG_MAIN, BG_SIDE, BG_CARD = "#F8FAFC", "#0F172A", "#FFFFFF"
 BG_ENTRY, BG_HOVER, ACCENT = "#F1F5F9", "#EFF6FF", "#0D9488"
@@ -276,7 +277,7 @@ def scan_folder(folder):
     return total, tagged, untagged
 
 # ═════════════════════════════════════════════════════════════════════════════
-# Jellyfin (compatible with Jellyfin 10.x AND 12.x)
+# Jellyfin (compatible with 10.x AND 12.x)
 # ═════════════════════════════════════════════════════════════════════════════
 class Jellyfin:
     def __init__(self, url, key):
@@ -289,7 +290,6 @@ class Jellyfin:
             return False, "Konfiguration fehlt"
         u = self.url + path
         if params: u += "?" + urllib.parse.urlencode(params)
-        # Authorization header — works on Jellyfin 10.x AND 12.x
         headers = {
             "Authorization": f'MediaBrowser Token="{self.key}"',
             "Content-Type": "application/json",
@@ -356,7 +356,7 @@ class Jellyfin:
         return None
 
 # ═════════════════════════════════════════════════════════════════════════════
-# URL detection (pure, no network)
+# URL detection
 # ═════════════════════════════════════════════════════════════════════════════
 def detect_url(url):
     """Return {service, type, id, url, name?} | {"error": str} | None."""
@@ -364,14 +364,11 @@ def detect_url(url):
     if not url: return None
     u = url.lower()
 
-    # ─── Spotify URI (spotify:...) ───
     if u.startswith("spotify:"):
-        # spotify:user:{user}:playlist:{id}
         m = re.match(r"spotify:user:[^:]+:playlist:([A-Za-z0-9]+)", u)
         if m:
             return {"service":"spotify","type":"playlist","id":m.group(1),
                     "url": f"https://open.spotify.com/playlist/{m.group(1)}"}
-        # spotify:collection:tracks → Liked Songs
         if u == "spotify:collection:tracks":
             return {"service":"spotify","type":"playlist","id":"liked",
                     "url":"https://open.spotify.com/collection/tracks",
@@ -389,7 +386,6 @@ def detect_url(url):
                 return {"error":"Spotify Artist-URLs nicht unterstuetzt"}
         return None
 
-    # ─── YouTube / YouTube Music ───
     if "youtube.com" in u or "youtu.be" in u:
         if "list=" in u:
             m = re.search(r"list=([A-Za-z0-9_-]+)", url)
@@ -404,24 +400,19 @@ def detect_url(url):
             return {"error":"YouTube-Kanaele nicht unterstuetzt - bitte Playlist/Video-URL"}
         return None
 
-    # ─── Spotify web ───
     if "spotify.com" in u:
-        # Liked Songs
         if "/collection/tracks" in u:
             return {"service":"spotify","type":"playlist","id":"liked",
                     "url":"https://open.spotify.com/collection/tracks",
                     "name":"Liked Songs"}
-        # User playlist: /user/{u}/playlist/{id}
         m = re.search(r"/user/[^/]+/playlist/([A-Za-z0-9]+)", url)
         if m:
             return {"service":"spotify","type":"playlist","id":m.group(1),"url":url}
-        # Normal playlist/album/track
         m = re.search(r"/(playlist|album|track)/([A-Za-z0-9]+)", url)
         if m:
             kind, id_ = m.group(1), m.group(2)
             t = "single" if kind == "track" else "playlist"
             return {"service":"spotify","type":t,"id":id_,"url":url}
-        # User profile (without playlist)
         if re.search(r"/user/[^/]+/?(\?|$)", url):
             return {"error":"Spotify User-Profil - bitte konkrete Playlist-URL verwenden "
                              "(z.B. open.spotify.com/playlist/...) oder Liked Songs "
@@ -430,7 +421,6 @@ def detect_url(url):
             return {"error":"Spotify Artist-URLs nicht unterstuetzt"}
         return None
 
-    # ─── SoundCloud ───
     if "soundcloud.com" in u:
         if "/sets/" in u:
             id_ = url.rstrip("/").split("/")[-1].split("?")[0]
@@ -444,7 +434,6 @@ def detect_url(url):
             return {"error":"SoundCloud-Profil-URLs nicht unterstuetzt"}
         return None
 
-    # ─── Apple Music ───
     if "music.apple.com" in u:
         if "/song/" in u:
             id_ = url.rstrip("/").split("/")[-1].split("?")[0]
@@ -614,7 +603,7 @@ def download_track(url, src_type, per_track_dir, progress=None):
     return True, str(files[0]), None
 
 # ═════════════════════════════════════════════════════════════════════════════
-# Queue Engine (actions resolved from user only — no source/cfg fallback)
+# Queue Engine
 # ═════════════════════════════════════════════════════════════════════════════
 def _user_action(user, field, default):
     v = user.get(field)
@@ -1051,7 +1040,7 @@ def install_dep(name, callback=None):
     return False, " | ".join(errors[-2:]) if errors else "unbekannt"
 
 # ═════════════════════════════════════════════════════════════════════════════
-# GUI (single window, all screens embedded)
+# GUI
 # ═════════════════════════════════════════════════════════════════════════════
 if HAS_TK:
     def center(win, w, h):
@@ -1093,7 +1082,6 @@ if HAS_TK:
 
             self.protocol("WM_DELETE_WINDOW", self._on_close)
 
-        # ─── Sidebar ───
         def _build_sidebar(self):
             self.side = tk.Frame(self, bg=BG_SIDE, width=240)
             self.side.pack(side="left", fill="y")
@@ -1159,7 +1147,6 @@ if HAS_TK:
 
         def _render_setup(self):
             self._clear()
-            # Dark header bar
             hdr = tk.Frame(self.main, bg=BG_SIDE, height=76)
             hdr.pack(fill="x"); hdr.pack_propagate(False)
             tk.Label(hdr, text=f"{APP} Setup", fg=TEXT_LIGHT, bg=BG_SIDE,
@@ -2154,5 +2141,37 @@ if HAS_TK:
             else:
                 self._show_queue()
 
-    def _unused():
-        pass
+
+# ═════════════════════════════════════════════════════════════════════════════
+# Entry point
+# ═════════════════════════════════════════════════════════════════════════════
+def main():
+    # Cron mode — no GUI, just sync
+    if "--cron" in sys.argv:
+        cfg = load_cfg()
+        state = load_state()
+        ok, summary = process_queue(cfg, state)
+        log(f"Cron: ok={ok} summary={summary}")
+        if state.get("pending_conflicts"):
+            log(f"Cron: {len(state['pending_conflicts'])} Konflikt(e) "
+                f"- GUI oeffnen zum Aufloesen", "WARN")
+        return
+    if not HAS_TK:
+        print("tkinter fehlt - sudo apt install python3-tk", file=sys.stderr)
+        sys.exit(1)
+    cfg = load_cfg()
+    app = MainGUI(cfg)
+    app.mainloop()
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as e:
+        log(f"FATAL: {e}", "CRITICAL")
+        try:
+            import tkinter.messagebox as mb
+            mb.showerror("Fataler Fehler", str(e))
+        except Exception:
+            print(f"FATAL: {e}", file=sys.stderr)
+        sys.exit(1)
