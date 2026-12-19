@@ -303,8 +303,8 @@ class Jellyfin:
             return False, "Konfiguration fehlt"
         u = self.url + path
         if params: u += "?" + urllib.parse.urlencode(params)
-        h = {"X-Emby-Token": self.key, "Content-Type": "application/json",
-             "Accept": "application/json"}
+        h = {"Authorization": f'MediaBrowser Token="{self.key}"',
+     "Content-Type": "application/json", "Accept": "application/json"}
         body = json.dumps(data).encode("utf-8") if data is not None else None
         req = urllib.request.Request(u, data=body, headers=h, method=method)
         try:
