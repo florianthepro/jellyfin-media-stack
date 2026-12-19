@@ -21,6 +21,12 @@ CFG_FILE   = SCRIPT_DIR / "vaultune-config.json"
 STATE_FILE = SCRIPT_DIR / "vaultune-state.json"
 LOG_FILE   = SCRIPT_DIR / "vaultune.log"
 
+# Ensure pip --user binaries are on PATH
+for _p in [str(Path.home() / ".local" / "bin"),
+           str(Path.home() / "bin")]:
+    if _p not in os.environ.get("PATH", "").split(os.pathsep):
+        os.environ["PATH"] = _p + os.pathsep + os.environ.get("PATH", "")
+
 APP, VERSION = "Vaultune", "28.1"
 
 BG_MAIN, BG_SIDE, BG_CARD = "#F8FAFC", "#0F172A", "#FFFFFF"
