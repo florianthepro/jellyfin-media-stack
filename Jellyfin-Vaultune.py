@@ -1,10 +1,6 @@
 #!/usr/bin/env python3
 """
-# Im Ordner wo das Script liegt:
-python3 -m py_compile vaultune.py     # Syntax-Check
-python3 vaultune.py                    # Setup-Wizard → Haupt-GUI
-
-Vaultune v28.0 - Jellyfin Music Sync (single file)
+Vaultune v28.1 - Jellyfin Music Sync (single file)
 Config/state/log in same folder as script.
 """
 import os, sys, json, re, time, shutil, hashlib, threading, subprocess, tempfile
@@ -25,7 +21,7 @@ CFG_FILE   = SCRIPT_DIR / "vaultune-config.json"
 STATE_FILE = SCRIPT_DIR / "vaultune-state.json"
 LOG_FILE   = SCRIPT_DIR / "vaultune.log"
 
-APP, VERSION = "Vaultune", "28.0"
+APP, VERSION = "Vaultune", "28.1"
 
 BG_MAIN, BG_SIDE, BG_CARD = "#F8FAFC", "#0F172A", "#FFFFFF"
 BG_ENTRY, ACCENT = "#F1F5F9", "#0D9488"
@@ -67,6 +63,17 @@ DEPS_REQUIRED = [("ffmpeg","ffmpeg","apt"),("ffprobe","ffmpeg","apt"),
                  ("yt-dlp","yt-dlp","pip"),("mutagen","mutagen","pip")]
 DEPS_OPTIONAL = [("spotdl","spotdl","pip"),("gamdl","gamdl","pip")]
 CRON_MARKER = "# VAULTUNE_CRON"
+
+PIP_FLAG_VARIANTS = [
+    ["--break-system-packages", "--user", "--upgrade"],
+    ["--user", "--upgrade"],
+    ["--break-system-packages", "--upgrade"],
+    ["--upgrade"],
+]
+APT_FALLBACK = {
+    "yt-dlp": "yt-dlp",
+    "mutagen": "python3-mutagen",
+}
 
 # ═════════════════════════════════════════════════════════════════════════════
 # Utils
@@ -641,7 +648,6 @@ def build_queue(cfg, progress=None):
                 "file_action":_resolve_removal(cfg, user, src, "removal_file_action"),
                 "playlist_action":_resolve_removal(cfg, user, src, "removal_playlist_action"),
             })
-    # Derived playlist_update ops (display only)
     pl_updates = defaultdict(set)
     for op in ops:
         if op["type"] == "fetch" and op.get("playlist"):
@@ -975,30 +981,77 @@ def check_dep(name):
         except ImportError: return False
     return which(name)
 
+def _pip_available():
+    ok, _, _ = run_cmd([sys.executable, "-m", "pip", "--version"], timeout=10)
+    return ok
+
+def _ensure_pip():
+    if _pip_available(): return True, "OK"
+    try:
+        r = subprocess.run(
+            ["pkexec", "apt-get", "install", "-y", "python3-pip"],
+            capture_output=True, text=True, timeout=300)
+        if r.returncode == 0 and _pip_available():
+            return True, "OK (python3-pip via apt)"
+        err = (r.stderr or r.stdout).strip()[:200]
+        return False, err or "python3-pip nicht installierbar"
+    except FileNotFoundError:
+        return False, "pkexec fehlt - manuell: sudo apt install python3-pip"
+    except Exception as e:
+        return False, str(e)
+
 def install_dep(name, callback=None):
     dep = next((d for d in DEPS_REQUIRED + DEPS_OPTIONAL if d[0] == name), None)
     if not dep: return False, "unbekannt"
     _, pkg, kind = dep
     if callback: callback(f"Installiere {pkg} ({kind})...")
+
     if kind == "apt":
         try:
             r = subprocess.run(["pkexec","apt-get","install","-y",pkg],
                                capture_output=True, text=True, timeout=600)
             if r.returncode == 0: return True, "OK"
-            return False, (r.stderr or r.stdout).strip()[:200]
+            err = (r.stderr or r.stdout).strip()
+            return False, err[:300] or f"apt install {pkg} fehlgeschlagen"
         except FileNotFoundError:
-            return False, f"pkexec fehlt - sudo apt install {pkg}"
+            return False, f"pkexec fehlt - manuell: sudo apt install {pkg}"
         except subprocess.TimeoutExpired:
-            return False, "Timeout"
+            return False, "Timeout (apt)"
         except Exception as e:
-            return False, str(e)
-    for extra in [["--user","--break-system-packages"],["--user"],[]]:
+            return False, f"apt: {e}"
+
+    pip_ok, pip_msg = _ensure_pip()
+    if not pip_ok:
+        return False, f"pip nicht verfuegbar: {pip_msg}"
+
+    errors = []
+    for flags in PIP_FLAG_VARIANTS:
         try:
-            r = subprocess.run([sys.executable,"-m","pip","install"]+extra+[pkg],
+            r = subprocess.run(
+                [sys.executable,"-m","pip","install"] + flags + [pkg],
+                capture_output=True, text=True, timeout=600)
+            if r.returncode == 0:
+                return True, "OK"
+            err = (r.stderr or r.stdout).strip()
+            if err:
+                last_line = err.split("\n")[-1].strip()
+                errors.append(f"{flags[0] if flags else 'plain'}: {last_line[:120]}")
+        except Exception as e:
+            errors.append(f"pip: {e}")
+
+    if pkg in APT_FALLBACK:
+        apt_pkg = APT_FALLBACK[pkg]
+        try:
+            r = subprocess.run(["pkexec","apt-get","install","-y",apt_pkg],
                                capture_output=True, text=True, timeout=600)
-            if r.returncode == 0: return True, "OK"
-        except Exception: continue
-    return False, "pip install fehlgeschlagen"
+            if r.returncode == 0:
+                return True, "OK (apt)"
+            err = (r.stderr or r.stdout).strip()[:150]
+            errors.append(f"apt {apt_pkg}: {err}")
+        except Exception as e:
+            errors.append(f"apt: {e}")
+
+    return False, " | ".join(errors[-2:]) if errors else "unbekannt"
 
 # ═════════════════════════════════════════════════════════════════════════════
 # GUI
@@ -1018,8 +1071,10 @@ if HAS_TK:
             self.cfg = json.loads(json.dumps(cfg))
             self.on_done = on_done; self.step = 0; self.first_run = first_run
             self.title(f"{APP} Setup"); self.configure(bg=BG_MAIN)
-            center(self, 720, 620)
+            center(self, 760, 640)
             self.protocol("WM_DELETE_WINDOW", self._close)
+            self._deps_running = False
+            self._deps_done = False
             self._build()
 
         def _close(self):
@@ -1057,11 +1112,16 @@ if HAS_TK:
                                       padx=20, pady=8, font=("Helvetica",10,"bold"))
             self.next_btn.pack(side="right")
             self._validate()
+            # Auto-start deps install for step 0
+            if self.step == 0:
+                self._run_deps()
 
         def _validate(self):
             ok = True
             if self.step == 0:
-                ok = all(check_dep(n) for n,_,_ in DEPS_REQUIRED) and HAS_TK
+                ok = (getattr(self, "_deps_done", False)
+                      and all(check_dep(n) for n,_,_ in DEPS_REQUIRED)
+                      and HAS_TK)
             elif self.step == 1:
                 ok = bool(self.cfg.get("jellyfin_url") and self.cfg.get("jellyfin_api_key"))
             elif self.step == 2:
@@ -1098,7 +1158,7 @@ if HAS_TK:
         def _step_0(self):
             tk.Label(self.body, text="Abhaengigkeiten", bg=BG_MAIN, fg=TEXT,
                      font=("Helvetica",14,"bold")).pack(anchor="w")
-            tk.Label(self.body, text="Fehlende Tools werden installiert (pkexec/pip).",
+            tk.Label(self.body, text="Fehlende Tools werden automatisch installiert.",
                      bg=BG_MAIN, fg=TEXT_MUTED).pack(anchor="w", pady=(0,12))
             self.dep_frame = tk.Frame(self.body, bg=BG_CARD); self.dep_frame.pack(fill="x")
             self.dep_rows = {}
@@ -1111,11 +1171,9 @@ if HAS_TK:
                 self._dep_row(name, pkg, kind, self.opt_frame)
             tk.Label(self.body, text="tkinter: " + ("OK" if HAS_TK else "FEHLT"),
                      bg=BG_MAIN, fg=(SUCCESS if HAS_TK else ERROR)).pack(anchor="w", pady=(12,4))
-            self.log_box = tk.Text(self.body, height=6, bg="#0F172A", fg="#94A3B8",
+            self.log_box = tk.Text(self.body, height=8, bg="#0F172A", fg="#94A3B8",
                                     relief="flat", font=("Monospace",9))
             self.log_box.pack(fill="x", pady=8)
-            tk.Button(self.body, text="Installieren / Pruefen", command=self._run_deps,
-                      bg=ACCENT, fg="white", relief="flat", padx=16, pady=6).pack(anchor="w")
 
         def _dep_row(self, name, pkg, kind, parent):
             row = tk.Frame(parent, bg=BG_CARD); row.pack(fill="x", padx=12, pady=5)
@@ -1124,29 +1182,40 @@ if HAS_TK:
                      fg=TEXT_MUTED, font=("Helvetica",9)).pack(side="left")
             lbl = tk.Label(row, text="...", bg=BG_CARD, fg=TEXT_MUTED); lbl.pack(side="right")
             self.dep_rows[name] = lbl
-            if check_dep(name): lbl.config(text="OK", fg=SUCCESS)
+            if check_dep(name):
+                lbl.config(text="OK", fg=SUCCESS)
 
         def _run_deps(self):
+            if getattr(self, "_deps_running", False):
+                return
+            self._deps_running = True
+            self._deps_done = False
+
             def ui(fn):
                 try: self.after(0, fn)
                 except tk.TclError: pass
             def cb(msg):
                 def do():
-                    try: self.log_box.insert("end", msg+"\n"); self.log_box.see("end")
+                    try: self.log_box.insert("end", msg + "\n"); self.log_box.see("end")
                     except tk.TclError: pass
                 ui(do)
             def work():
                 for name, pkg, kind in DEPS_REQUIRED + DEPS_OPTIONAL:
-                    lbl = self.dep_rows[name]
+                    lbl = self.dep_rows.get(name)
+                    if lbl is None: continue
                     ui(lambda l=lbl: l.config(text="pruefe...", fg=TEXT_MUTED))
                     if check_dep(name):
                         ui(lambda l=lbl: l.config(text="OK", fg=SUCCESS)); continue
                     ui(lambda l=lbl: l.config(text="installiere...", fg=WARN))
                     ok, msg = install_dep(name, callback=cb)
-                    if ok: ui(lambda l=lbl: l.config(text="OK", fg=SUCCESS))
+                    if ok:
+                        ui(lambda l=lbl: l.config(text="OK", fg=SUCCESS))
                     else:
-                        ui(lambda l=lbl, m=msg: l.config(text=f"FEHLER: {str(m)[:30]}", fg=ERROR))
+                        ui(lambda l=lbl, m=msg: l.config(
+                            text=f"FEHLER: {str(m)[:120]}", fg=ERROR))
                         cb(f"{name}: {msg}")
+                self._deps_running = False
+                self._deps_done = True
                 ui(self._validate)
             threading.Thread(target=work, daemon=True).start()
 
