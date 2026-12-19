@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-# Im Ordner wo das Script liegt
-python3 -m py_compile vaultune.py    # muss still durchlaufen
+Vaultune v28.4 - Jellyfin Music Sync
+python3 -m py_compile vaultune.py
 python3 vaultune.py
 """
 import os, sys, json, re, time, shutil, hashlib, threading, subprocess, tempfile
@@ -22,12 +22,11 @@ CFG_FILE   = SCRIPT_DIR / "vaultune-config.json"
 STATE_FILE = SCRIPT_DIR / "vaultune-state.json"
 LOG_FILE   = SCRIPT_DIR / "vaultune.log"
 
-# Ensure pip --user binaries (~/.local/bin) are on PATH
 for _p in [str(Path.home() / ".local" / "bin"), str(Path.home() / "bin")]:
     if _p not in os.environ.get("PATH", "").split(os.pathsep):
         os.environ["PATH"] = _p + os.pathsep + os.environ.get("PATH", "")
 
-APP, VERSION = "Vaultune", "28.3"
+APP, VERSION = "Vaultune", "28.4"
 
 BG_MAIN, BG_SIDE, BG_CARD = "#F8FAFC", "#0F172A", "#FFFFFF"
 BG_ENTRY, BG_HOVER, ACCENT = "#F1F5F9", "#EFF6FF", "#0D9488"
@@ -94,8 +93,7 @@ def log(msg, lvl="INFO"):
             SCRIPT_DIR.mkdir(parents=True, exist_ok=True)
             with open(LOG_FILE, "a", encoding="utf-8") as f:
                 f.write(f"[{datetime.now():%Y-%m-%d %H:%M:%S}] [{lvl}] {msg}\n")
-        except Exception:
-            pass
+        except Exception: pass
 
 def run_cmd(cmd, timeout=300):
     try:
@@ -142,8 +140,7 @@ def load_cfg():
         try:
             with open(CFG_FILE, "r", encoding="utf-8") as f:
                 cfg.update(json.load(f))
-        except Exception as e:
-            log(f"Config: {e}", "ERROR")
+        except Exception as e: log(f"Config: {e}", "ERROR")
     if not cfg.get("vaultune_path"):
         cfg["vaultune_path"] = str(Path(cfg["music_root"]) / "_vaultune")
     return cfg
@@ -277,7 +274,7 @@ def scan_folder(folder):
     return total, tagged, untagged
 
 # ═════════════════════════════════════════════════════════════════════════════
-# Jellyfin (compatible with 10.x AND 12.x)
+# Jellyfin
 # ═════════════════════════════════════════════════════════════════════════════
 class Jellyfin:
     def __init__(self, url, key):
@@ -359,16 +356,17 @@ class Jellyfin:
 # URL detection
 # ═════════════════════════════════════════════════════════════════════════════
 def detect_url(url):
-    """Return {service, type, id, url, name?} | {"error": str} | None."""
+    """Return {service, type, id, url, name?} | {"error": str} | None.
+    type: "single" | "playlist" | "profile" (profile = Spotify user profile)."""
     url = (url or "").strip()
     if not url: return None
     u = url.lower()
 
     if u.startswith("spotify:"):
-        m = re.match(r"spotify:user:[^:]+:playlist:([A-Za-z0-9]+)", u)
+        m = re.match(r"spotify:user:([^:]+):playlist:([A-Za-z0-9]+)", u)
         if m:
-            return {"service":"spotify","type":"playlist","id":m.group(1),
-                    "url": f"https://open.spotify.com/playlist/{m.group(1)}"}
+            return {"service":"spotify","type":"playlist","id":m.group(2),
+                    "url": f"https://open.spotify.com/playlist/{m.group(2)}"}
         if u == "spotify:collection:tracks":
             return {"service":"spotify","type":"playlist","id":"liked",
                     "url":"https://open.spotify.com/collection/tracks",
@@ -384,6 +382,8 @@ def detect_url(url):
                         "url": f"https://open.spotify.com/{kind}/{id_}"}
             if kind == "artist":
                 return {"error":"Spotify Artist-URLs nicht unterstuetzt"}
+            if kind == "user":
+                return {"service":"spotify","type":"profile","id":id_,"url":url}
         return None
 
     if "youtube.com" in u or "youtu.be" in u:
@@ -405,18 +405,20 @@ def detect_url(url):
             return {"service":"spotify","type":"playlist","id":"liked",
                     "url":"https://open.spotify.com/collection/tracks",
                     "name":"Liked Songs"}
+        # /user/{u}/playlist/{id} → playlist
         m = re.search(r"/user/[^/]+/playlist/([A-Za-z0-9]+)", url)
         if m:
             return {"service":"spotify","type":"playlist","id":m.group(1),"url":url}
+        # /playlist/... | /album/... | /track/...
         m = re.search(r"/(playlist|album|track)/([A-Za-z0-9]+)", url)
         if m:
             kind, id_ = m.group(1), m.group(2)
             t = "single" if kind == "track" else "playlist"
             return {"service":"spotify","type":t,"id":id_,"url":url}
-        if re.search(r"/user/[^/]+/?(\?|$)", url):
-            return {"error":"Spotify User-Profil - bitte konkrete Playlist-URL verwenden "
-                             "(z.B. open.spotify.com/playlist/...) oder Liked Songs "
-                             "(open.spotify.com/collection/tracks)"}
+        # /user/{u} → profile (fetch public playlists)
+        m = re.search(r"/user/([^/?#]+)", url)
+        if m:
+            return {"service":"spotify","type":"profile","id":m.group(1),"url":url}
         if "/artist/" in u:
             return {"error":"Spotify Artist-URLs nicht unterstuetzt"}
         return None
@@ -445,6 +447,50 @@ def detect_url(url):
     return None
 
 # ═════════════════════════════════════════════════════════════════════════════
+# Spotify profile playlists (via anonymous token)
+# ═════════════════════════════════════════════════════════════════════════════
+def spotify_list_user_playlists(user_id):
+    """Fetch public playlists of a Spotify user via anonymous token.
+    Returns (ok, playlists, err). Playlists: [{id, name, tracks_count}, ...]
+    """
+    try:
+        req = urllib.request.Request(
+            "https://open.spotify.com/get_access_token"
+            "?reason=transport&productType=web_player",
+            headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=10) as r:
+            tok_data = json.loads(r.read().decode("utf-8"))
+        token = tok_data.get("accessToken")
+        if not token:
+            return False, [], "Spotify-Token nicht erhalten"
+    except Exception as e:
+        return False, [], f"Spotify Token: {e}"
+
+    try:
+        req = urllib.request.Request(
+            f"https://api.spotify.com/v1/users/{user_id}/playlists?limit=50",
+            headers={"Authorization": f"Bearer {token}",
+                     "User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=15) as r:
+            data = json.loads(r.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return False, [], "Spotify-User nicht gefunden"
+        return False, [], f"HTTP {e.code}: {e.reason}"
+    except Exception as e:
+        return False, [], f"API: {e}"
+
+    playlists = []
+    for pl in data.get("items") or []:
+        if not pl: continue
+        playlists.append({
+            "id": pl.get("id", ""),
+            "name": pl.get("name", "(unbenannt)"),
+            "tracks_count": (pl.get("tracks") or {}).get("total", 0),
+        })
+    return True, playlists, None
+
+# ═════════════════════════════════════════════════════════════════════════════
 # Sources
 # ═════════════════════════════════════════════════════════════════════════════
 def fetch_playlist_name(url, src_type, hint_name=None):
@@ -465,8 +511,7 @@ def fetch_playlist_name(url, src_type, hint_name=None):
             with urllib.request.urlopen(
                 f"https://open.spotify.com/oembed?url={enc}", timeout=10) as r:
                 return json.loads(r.read().decode("utf-8")).get("title", ""), None
-        except Exception as e:
-            return "", str(e)
+        except Exception as e: return "", str(e)
     if src_type == "applemusic":
         return "", "Apple Music: Name nicht ableitbar"
     return "", f"Unbekannter Dienst: {src_type}"
@@ -1069,7 +1114,8 @@ if HAS_TK:
             self._setup_deps_done = False
             self._jf_tested = bool(cfg.get("jellyfin_url") and cfg.get("jellyfin_api_key"))
             self._scan_gen = 0
-            self._scan_result = None
+            self._sf_profile_playlists = []
+            self._sf_selected_playlist = None
 
             self._build_sidebar()
             self.main = tk.Frame(self, bg=BG_MAIN)
@@ -1100,13 +1146,32 @@ if HAS_TK:
                               fg=TEXT_LIGHT, relief="flat", anchor="w",
                               padx=28, pady=14, font=("Helvetica", 11),
                               activebackground=ACCENT, activeforeground="white",
-                              disabledforeground="#475569")
+                              disabledforeground="#475569", bd=0,
+                              highlightthickness=0)
                 b.pack(fill="x", pady=1)
                 self.nav_buttons[lbl] = b
 
         def _set_nav_enabled(self, enabled):
             st = "normal" if enabled else "disabled"
             for b in self.nav_buttons.values(): b.config(state=st)
+
+        def _set_active_nav(self, label):
+            for lbl, b in self.nav_buttons.items():
+                if lbl == label:
+                    b.config(bg=ACCENT, fg="white")
+                else:
+                    b.config(bg=BG_SIDE, fg=TEXT_LIGHT)
+
+        def _show_sidebar(self):
+            try:
+                if not self.side.winfo_ismapped():
+                    self.side.pack(side="left", fill="y")
+            except Exception: pass
+
+        def _hide_sidebar(self):
+            try:
+                self.side.pack_forget()
+            except Exception: pass
 
         def _clear(self):
             for w in self.main.winfo_children(): safe_destroy(w)
@@ -1143,6 +1208,7 @@ if HAS_TK:
                 self._setup_deps_started = False
                 self._setup_deps_done = False
             self._set_nav_enabled(False)
+            self._hide_sidebar()
             self._render_setup()
 
         def _render_setup(self):
@@ -1210,8 +1276,7 @@ if HAS_TK:
                     self.cfg["cron_enabled"] = self.su_cron_v.get()
                     self.cfg["cron_schedule"] = self.su_sched_v.get()
                 save_cfg(self.cfg)
-            except Exception as e:
-                log(f"persist: {e}", "WARN")
+            except Exception as e: log(f"persist: {e}", "WARN")
 
         def _setup_prev(self):
             self._setup_persist()
@@ -1232,10 +1297,12 @@ if HAS_TK:
             cron_write(self.cfg["cron_schedule"], self.cfg["cron_enabled"])
             self._setup_first_run = False
             self._set_nav_enabled(True)
+            self._show_sidebar()
             self._show_queue()
 
         def _setup_cancel(self):
             self._set_nav_enabled(True)
+            self._show_sidebar()
             self._show_settings()
 
         def _setup_step_0(self):
@@ -1417,6 +1484,7 @@ if HAS_TK:
             if self._sync_running: return
             if not self.cfg.get("setup_complete"): return
             self._clear()
+            self._set_active_nav("Queue")
             self._queue_gen += 1; gen = self._queue_gen
             btn = tk.Button(self.main, text="Jetzt synchronisieren",
                             command=self._sync, bg=ACCENT, fg="white",
@@ -1569,6 +1637,7 @@ if HAS_TK:
         def _show_users(self):
             if self._sync_running: return
             self._clear()
+            self._set_active_nav("Nutzer")
             b = tk.Button(self.main, text="+ Nutzer hinzufuegen",
                           command=self._show_user_form, bg=ACCENT, fg="white",
                           relief="flat", padx=22, pady=10,
@@ -1627,7 +1696,6 @@ if HAS_TK:
             self._jf_users_cache = jf_users
             self._clear()
             self._scan_gen += 1
-            self._scan_result = None
 
             self._header("Nutzer hinzufuegen",
                          "Jellyfin-Benutzer + Pfad + Aktionen", back_cb=self._show_users)
@@ -1840,6 +1908,8 @@ if HAS_TK:
             self._sf_detected = None
             self._sf_name_var = tk.StringVar()
             self._sf_name_fetch_gen = 0
+            self._sf_profile_playlists = []
+            self._sf_profile_gen = 0
 
             self._header(f"Quelle hinzufuegen - {user_name}",
                          "URL einfuegen - Rest wird erkannt",
@@ -1881,6 +1951,7 @@ if HAS_TK:
             for w in self.sf_name_frame.winfo_children(): safe_destroy(w)
             self._sf_detected = None
             self._sf_name_var.set("")
+            self._sf_profile_playlists = []
             self.sf_save_btn.config(state="disabled")
             url = self.sf_url_e.get().strip()
             if not url: return
@@ -1888,7 +1959,8 @@ if HAS_TK:
             if not result:
                 tk.Label(self.sf_result_frame,
                          text="URL nicht erkannt. Unterstuetzte Muster: "
-                              "YouTube, Spotify, SoundCloud, Apple Music.",
+                              "YouTube, Spotify (Playlist/Track/Album/Profil), "
+                              "SoundCloud, Apple Music.",
                          bg=BG_MAIN, fg=ERROR, wraplength=600,
                          justify="left", font=("Helvetica", 10)).pack(anchor="w")
                 return
@@ -1899,11 +1971,38 @@ if HAS_TK:
                 return
             self._sf_detected = result
             svc = SERVICES.get(result["service"], {}).get("label", result["service"])
-            tl = "Einzelsong" if result["type"] == "single" else "Playlist"
+            if result["type"] == "profile":
+                tl = "Profil (Playlists werden geladen)"
+            elif result["type"] == "single":
+                tl = "Einzelsong"
+            else:
+                tl = "Playlist"
             tk.Label(self.sf_result_frame, text=f"✓ Erkannt: {svc} - {tl}",
                      bg=BG_MAIN, fg=SUCCESS,
                      font=("Helvetica", 11, "bold")).pack(anchor="w")
-            if result["type"] == "playlist":
+
+            if result["type"] == "profile":
+                # Spotify profile: fetch playlists in background, show dropdown
+                tk.Label(self.sf_name_frame,
+                         text="Lade oeffentliche Playlists...",
+                         bg=BG_MAIN, fg=TEXT_MUTED,
+                         font=("Helvetica", 10)).pack(anchor="w")
+                self._sf_profile_gen += 1
+                gen = self._sf_profile_gen
+                user_id = result["id"]
+                def work():
+                    ok, playlists, err = spotify_list_user_playlists(user_id)
+                    def apply():
+                        if gen != self._sf_profile_gen: return
+                        try:
+                            if not self.winfo_exists(): return
+                        except Exception: return
+                        self._sf_profile_playlists = playlists if ok else []
+                        self._sf_render_profile_playlists(ok, playlists, err)
+                    try: self.after(0, apply)
+                    except tk.TclError: pass
+                threading.Thread(target=work, daemon=True).start()
+            elif result["type"] == "playlist":
                 tk.Label(self.sf_name_frame, text="Playlist-Name (Jellyfin)",
                          bg=BG_MAIN, fg=TEXT_MUTED,
                          font=("Helvetica", 10)).pack(anchor="w")
@@ -1911,32 +2010,72 @@ if HAS_TK:
                              bg=BG_CARD, fg=TEXT, relief="flat",
                              font=("Helvetica", 11))
                 e.pack(fill="x", pady=(4, 0), ipady=6)
-                self._sf_name_fetch_gen += 1; gen = self._sf_name_fetch_gen
+                self._sf_name_fetch_gen += 1; gen2 = self._sf_name_fetch_gen
                 hint_name = result.get("name")
-                def work():
+                def work2():
                     name, err = fetch_playlist_name(result["url"],
                                                      result["service"],
                                                      hint_name=hint_name)
-                    def apply():
-                        if gen != self._sf_name_fetch_gen: return
+                    def apply2():
+                        if gen2 != self._sf_name_fetch_gen: return
                         try:
                             if not self.winfo_exists(): return
                         except Exception: return
                         if name and not self._sf_name_var.get().strip():
                             self._sf_name_var.set(name)
                         self._sf_validate()
-                    try: self.after(0, apply)
+                    try: self.after(0, apply2)
                     except tk.TclError: pass
-                threading.Thread(target=work, daemon=True).start()
+                threading.Thread(target=work2, daemon=True).start()
                 self._sf_name_var.trace_add("write", lambda *a: self._sf_validate())
             else:
                 self._sf_validate()
 
+        def _sf_render_profile_playlists(self, ok, playlists, err):
+            for w in self.sf_name_frame.winfo_children(): safe_destroy(w)
+            if not ok:
+                tk.Label(self.sf_name_frame,
+                         text=f"Fehler beim Laden: {err}",
+                         bg=BG_MAIN, fg=ERROR, wraplength=600,
+                         justify="left", font=("Helvetica", 10)).pack(anchor="w")
+                self._sf_validate(); return
+            if not playlists:
+                tk.Label(self.sf_name_frame,
+                         text="Keine oeffentlichen Playlists gefunden. "
+                              "Der User hat entweder keine oder alle sind privat.",
+                         bg=BG_MAIN, fg=WARN, wraplength=600,
+                         justify="left", font=("Helvetica", 10)).pack(anchor="w")
+                self._sf_validate(); return
+            tk.Label(self.sf_name_frame,
+                     text=f"{len(playlists)} oeffentliche Playlist(s) - "
+                          f"waehle eine aus:",
+                     bg=BG_MAIN, fg=TEXT_MUTED,
+                     font=("Helvetica", 10)).pack(anchor="w")
+            labels = [f"{p['name']} ({p['tracks_count']} Tracks)"
+                      for p in playlists]
+            self._sf_selected_playlist = tk.StringVar(value=labels[0])
+            cb = ttk.Combobox(self.sf_name_frame,
+                              textvariable=self._sf_selected_playlist,
+                              values=labels, state="readonly",
+                              font=("Helvetica", 10))
+            cb.pack(fill="x", pady=(4, 0), ipady=4)
+            cb.bind("<<ComboboxSelected>>", lambda e: self._sf_validate())
+            self._sf_validate()
+
         def _sf_validate(self):
             if not self._sf_detected:
                 self.sf_save_btn.config(state="disabled"); return
-            if self._sf_detected["type"] == "playlist":
+            t = self._sf_detected["type"]
+            if t == "playlist":
                 if self._sf_name_var.get().strip():
+                    self.sf_save_btn.config(state="normal")
+                else:
+                    self.sf_save_btn.config(state="disabled")
+            elif t == "profile":
+                if (self._sf_profile_playlists
+                        and hasattr(self, "_sf_selected_playlist")
+                        and self._sf_selected_playlist
+                        and self._sf_selected_playlist.get()):
                     self.sf_save_btn.config(state="normal")
                 else:
                     self.sf_save_btn.config(state="disabled")
@@ -1949,16 +2088,41 @@ if HAS_TK:
             result = detect_url(url)
             if not result or "error" in result:
                 messagebox.showerror("Fehler", "URL ungueltig."); return
-            svc = result["service"]; itype = result["type"]
-            pl = self._sf_name_var.get().strip() if itype == "playlist" else ""
-            if itype == "playlist" and not pl:
-                messagebox.showwarning("Fehler", "Playlist-Name erforderlich."); return
-            user = next((u for u in self.cfg["users"] if u["name"] == user_name), None)
+
+            if result["type"] == "profile":
+                # Convert profile → playlist based on dropdown selection
+                if (not self._sf_profile_playlists
+                        or not self._sf_selected_playlist):
+                    messagebox.showwarning("Fehler",
+                        "Bitte eine Playlist auswaehlen."); return
+                label = self._sf_selected_playlist.get()
+                selected = None
+                for p in self._sf_profile_playlists:
+                    if f"{p['name']} ({p['tracks_count']} Tracks)" == label:
+                        selected = p; break
+                if not selected:
+                    messagebox.showwarning("Fehler",
+                        "Auswahl ungueltig."); return
+                svc = "spotify"
+                itype = "playlist"
+                url = f"https://open.spotify.com/playlist/{selected['id']}"
+                pl = selected["name"]
+            else:
+                svc = result["service"]; itype = result["type"]
+                pl = self._sf_name_var.get().strip() if itype == "playlist" else ""
+                if itype == "playlist" and not pl:
+                    messagebox.showwarning("Fehler",
+                        "Playlist-Name erforderlich."); return
+
+            user = next((u for u in self.cfg["users"]
+                         if u["name"] == user_name), None)
             if not user: return
             us = user.setdefault("sources", [])
             if any(s["url"] == url and s["type"] == svc for s in us):
-                messagebox.showwarning("Fehler", "Quelle existiert bereits."); return
-            entry = {"type":svc,"item_type":itype,"url":url,"playlist_name":pl}
+                messagebox.showwarning("Fehler",
+                    "Quelle existiert bereits."); return
+            entry = {"type":svc, "item_type":itype, "url":url,
+                     "playlist_name":pl}
             us.append(entry)
             save_cfg(self.cfg)
             self._show_user_sources(user_name)
@@ -1967,6 +2131,7 @@ if HAS_TK:
         def _show_settings(self):
             if self._sync_running: return
             self._clear()
+            self._set_active_nav("Einstellungen")
             self._header("Einstellungen", "Konfiguration und Wartung")
 
             wrap = tk.Frame(self.main, bg=BG_CARD, highlightthickness=1,
@@ -1975,7 +2140,8 @@ if HAS_TK:
 
             def field(label, key, show=None):
                 tk.Label(wrap, text=label, bg=BG_CARD, fg=TEXT_MUTED,
-                         font=("Helvetica", 10)).pack(anchor="w", padx=24, pady=(14, 4))
+                         font=("Helvetica", 10)).pack(anchor="w", padx=24,
+                                                       pady=(14, 4))
                 e = tk.Entry(wrap, bg=BG_ENTRY, fg=TEXT, relief="flat",
                              font=("Helvetica", 11), show=show or "")
                 e.insert(0, str(self.cfg.get(key, "")))
@@ -1990,7 +2156,8 @@ if HAS_TK:
 
             tk.Label(wrap, text="Admin-User (leer = Vaultune-Pfad)",
                      bg=BG_CARD, fg=TEXT_MUTED,
-                     font=("Helvetica", 10)).pack(anchor="w", padx=24, pady=(14, 4))
+                     font=("Helvetica", 10)).pack(anchor="w", padx=24,
+                                                   pady=(14, 4))
             users = [""] + [u["name"] for u in self.cfg["users"]]
             self.f_au = tk.StringVar(value=self.cfg.get("admin_user") or "")
             ttk.Combobox(wrap, textvariable=self.f_au, values=users,
@@ -2146,7 +2313,6 @@ if HAS_TK:
 # Entry point
 # ═════════════════════════════════════════════════════════════════════════════
 def main():
-    # Cron mode — no GUI, just sync
     if "--cron" in sys.argv:
         cfg = load_cfg()
         state = load_state()
@@ -2154,7 +2320,7 @@ def main():
         log(f"Cron: ok={ok} summary={summary}")
         if state.get("pending_conflicts"):
             log(f"Cron: {len(state['pending_conflicts'])} Konflikt(e) "
-                f"- GUI oeffnen zum Aufloesen", "WARN")
+                f"- GUI oeffnen", "WARN")
         return
     if not HAS_TK:
         print("tkinter fehlt - sudo apt install python3-tk", file=sys.stderr)
