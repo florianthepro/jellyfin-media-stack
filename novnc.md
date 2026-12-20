@@ -11,6 +11,42 @@
    ```bash
    vncpasswd
    ```
+
+```
+U=benutzer; sudo tee /etc/systemd/system/vncserver@.service >/dev/null <<EOF
+[Unit]
+Description=TigerVNC Server auf Display %i
+After=network.target
+
+[Service]
+Type=forking
+User=$U
+WorkingDirectory=/home/$U
+PIDFile=/home/$U/.vnc/%H:%i.pid
+ExecStartPre=-/usr/bin/vncserver -kill :%i
+ExecStart=/usr/bin/vncserver :%i -localhost yes
+ExecStop=/usr/bin/vncserver -kill :%i
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
+EOF
+sudo tee /etc/systemd/system/novnc.service >/dev/null <<EOF
+[Unit]
+Description=noVNC über websockify
+After=network.target vncserver@1.service
+Requires=vncserver@1.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/websockify --web /usr/share/novnc/ 6080 localhost:5901
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
+EOF
+sudo systemctl daemon-reload && sudo systemctl enable --now vncserver@1.service novnc.service && sudo systemctl status --no-pager vncserver@1.service novnc.service
+```
 3. VNC-Server auf Display 1 (Port 5901) starten:
    ```bash
    vncserver :1
