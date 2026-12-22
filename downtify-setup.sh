@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Vaultune: Jellyfin-Login -> eigenes Downtify je Nutzer -> Picard -> private Jellyfin-Playlist
+#sudo BASE=/mnt/media/vaultune bash install.sh
 set -euo pipefail
 [[ $EUID -eq 0 ]] || { echo "Mit sudo ausführen" >&2; exit 1; }
-BASE=$(dirname "$(readlink -f "$0")")
+BASE=${BASE:-$(dirname "$(readlink -f "$0")")}
 [[ $BASE =~ ^/[A-Za-z0-9_./-]+$ ]] || { echo "Pfad ohne Leer-/Sonderzeichen nötig: $BASE" >&2; exit 1; }
 BIND=${BIND:-127.0.0.1}; PORT=${PORT:-8099}
 IMAGE=ghcr.io/henriquesebastiao/downtify:3.14.0
