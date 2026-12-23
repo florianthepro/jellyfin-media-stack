@@ -7,12 +7,6 @@ TARGET=/opt/jfms/vaultune
 UNIT=/etc/systemd/system/vaultune-bridge.service
 if [ -f "$UNIT" ] && ! grep -q '^Description=Vaultune Bridge' "$UNIT"; then echo "Fremder Dienst, Abbruch" >&2; exit 1; fi
 install -d -m 700 "$TARGET"
-BACKUP="$TARGET/legacy-backup-$(date +%Y%m%d%H%M%S)"
-install -d -m 700 "$BACKUP"
-for f in vaultune.py config.json state.sqlite admin-auth.json; do
-  if [ -f "$TARGET/$f" ]; then cp -a "$TARGET/$f" "$BACKUP/$f"; fi
-done
-if [ -f "$UNIT" ]; then cp -a "$UNIT" "$BACKUP/vaultune-bridge.service"; fi
 TMP="$TARGET/.vaultune.py.new"
 cat > "$TMP" <<'__VAULTUNE_PYTHON_SOURCE_87a2e6__'
 #!/usr/bin/env python3
@@ -50,6 +44,8 @@ DEFAULTS = {
     'library_dir': '/mnt/media/vaultune/music',
     'jellyfin_container_prefix': '/media/vaultune/music',
     'accounts': [],
+    'downtify_admin': '',
+    'downtify_password': '',
     'interval_seconds': 300,
     'scan_wait_seconds': 600,
     'settle_seconds': 60,
@@ -85,17 +81,23 @@ def config():
         raise RuntimeError(f'Konfiguration angelegt: {CONFIG}. Bitte zuerst ausfuellen.')
     cfg = dict(DEFAULTS)
     cfg.update(json.loads(CONFIG.read_text()))
-    if not cfg['jellyfin_api_key'] or not cfg['accounts']:
-        raise RuntimeError('jellyfin_api_key und accounts in config.json konfigurieren')
-    for k in ('downloads_dir', 'library_dir'):
-        if not Path(cfg[k]).is_dir():
-            raise RuntimeError(f'Verzeichnis fehlt: {cfg[k]}')
+    if not cfg['jellyfin_api_key'] or not cfg['downtify_admin'] or not cfg['downtify_password']:
+        raise RuntimeError('Jellyfin API-Key und Downtify Admin-Zugang fehlen')
+    if not Path(cfg['downloads_dir']).is_dir():
+        raise RuntimeError('Downtify-Downloadordner fehlt')
+    library = Path(cfg['library_dir'])
+    if not library.is_dir():
+        if not library.parent.is_dir():
+            raise RuntimeError('Stammverzeichnis-Elternordner fehlt')
+        library.mkdir(mode=0o755)
     if Path(cfg['downloads_dir']).resolve() == Path(cfg['library_dir']).resolve():
         raise RuntimeError('Quelle und Ziel muessen verschieden sein')
     return cfg
 
 
 def safe(s):
+    if s is None:
+        raise ValueError('Name fehlt')
     s = str(s).strip()
     if not s or s in ('.', '..') or '/' in s or '\\' in s or '\x00' in s or s.startswith('.'):
         raise ValueError('Ungueltiger Name')
@@ -126,9 +128,9 @@ def initdb():
     return c
 
 
-def login(cfg, account):
+def login(cfg, account=None):
     d = request(cfg['downtify_url'], '/api/auth/token', method='POST', data={
-        'username': account['downtify_user'], 'password': account['password'],
+        'username': cfg['downtify_admin'], 'password': cfg['downtify_password'],
         'device_name': 'Vaultune Bridge', 'platform': 'server'})
     token = d.get('token')
     if not token:
@@ -234,7 +236,7 @@ def check_ready(cfg, token, pl, source_dir=None):
 
 def process(cfg, conn, account, token, pl, shared):
     dt_user = safe(account['downtify_user'])
-    if not account.get('enabled') or not account.get('jellyfin_user') or not account.get('source_dir') or not account.get('target_dir'):
+    if not account.get('enabled') or not account.get('jellyfin_user'):
         raise RuntimeError('Nutzer nicht vollstaendig zugeordnet, bleibt inaktiv')
     jf_name = safe(account['jellyfin_user'])
     name = safe(pl['name'])
@@ -252,7 +254,7 @@ def process(cfg, conn, account, token, pl, shared):
                 raise RuntimeError('Neue Titel warten auf Downtify-Queue')
             if pl.get('count') != len(pl.get('files', [])):
                 raise RuntimeError('Playlist-Zaehlung unvollstaendig')
-            root_source = Path(account['source_dir']).resolve()
+            root_source = Path(cfg['downloads_dir']).resolve()
             global_source = Path(cfg['downloads_dir']).resolve()
             for f in new_files:
                 rel = relative(f)
@@ -269,7 +271,7 @@ def process(cfg, conn, account, token, pl, shared):
                          (json.dumps([(rel, str(src), size, mtime, digest) for rel, src, size, mtime, digest in sources]), dt_user, name))
             conn.commit()
     else:
-        sources = check_ready(cfg, token, pl, account['source_dir'])
+        sources = check_ready(cfg, token, pl)
         conn.execute('INSERT INTO manifests VALUES (?, ?, ?)', (dt_user, name, json.dumps([(rel, str(src), size, mtime, digest) for rel, src, size, mtime, digest in sources])))
         conn.commit()
     uid = jellyfin_user(cfg, jf_name)
@@ -278,12 +280,14 @@ def process(cfg, conn, account, token, pl, shared):
     if existing_playlist and (not known_playlist or known_playlist[0] != existing_playlist):
         raise RuntimeError('Gleichnamige fremde Playlist vorhanden; kein automatisches Aendern')
     root = Path(cfg['library_dir']).resolve()
-    user_target = Path(account['target_dir']).resolve()
-    if not user_target.is_relative_to(root) or user_target == root:
+    user_target = Path(account.get('custom_target') or (root / safe(jf_name))).resolve()
+    if not account.get('custom_target') and (not user_target.is_relative_to(root) or user_target == root):
         raise RuntimeError('Nutzerziel ausserhalb der Jellyfin-Musikbibliothek')
+    if account.get('custom_target') and not account.get('custom_container_path'):
+        raise RuntimeError('Custom-Ziel ohne Jellyfin-Containerpfad')
     destdir = user_target / name
     destdir.mkdir(parents=True, exist_ok=True)
-    if not destdir.resolve().is_relative_to(root):
+    if not destdir.resolve().is_relative_to(user_target):
         raise RuntimeError('Unsicherer Zielpfad')
     for rel, src, size, mtime, digest in sources:
         prior = conn.execute('SELECT destination FROM moved WHERE account=? AND playlist=? AND source=?', (dt_user, name, rel)).fetchone()
@@ -315,7 +319,10 @@ def process(cfg, conn, account, token, pl, shared):
         moved.append(dest)
         LOG.info('VERSCHOBEN %s -> %s', src, dest)
     jf(cfg, '/Library/Refresh', method='POST')
-    expected = {str(Path(cfg['jellyfin_container_prefix']) / p.relative_to(root)): p for p in moved}
+    container_base = account.get('custom_container_path') if account.get('custom_target') else None
+    if account.get('custom_target') and not container_base:
+        raise RuntimeError('Custom-Ziel braucht auch den Containerpfad in Jellyfin')
+    expected = {str((Path(container_base) / p.relative_to(user_target)) if container_base else (Path(cfg['jellyfin_container_prefix']) / p.relative_to(root))): p for p in moved}
     deadline = time.monotonic() + cfg['scan_wait_seconds']
     ids = None
     while time.monotonic() < deadline:
@@ -355,60 +362,69 @@ def process(cfg, conn, account, token, pl, shared):
     LOG.info('FERTIG %s/%s: %d Titel, privat in Jellyfin', jf_name, name, len(ids))
 
 
+def dt_playlists(cfg, token):
+    rows = request(cfg['downtify_url'], '/playlists', token)
+    if not isinstance(rows, list):
+        raise RuntimeError('Downtify-Playlistantwort ungueltig')
+    return rows
+
+
 def cycle(cfg, conn, dry=False):
+    token = login(cfg)
+    playlists = dt_playlists(cfg, token)
     for account in cfg['accounts']:
-        try:
-            if not account.get('enabled') or not account.get('jellyfin_user') or not account.get('source_dir') or not account.get('target_dir'):
-                continue
-            token = login(cfg, account)
-            pls = request(cfg['downtify_url'], '/playlists', token)
-            if not isinstance(pls, list):
-                raise RuntimeError('Ungueltige Playlist-Antwort')
-            own = [p for p in pls if p.get('mine') is True and not p.get('liked')]
-            shared = {}
-            for p in pls:
-                for f in set(p.get('files') or []):
-                    shared[f] = shared.get(f, 0) + 1
-            known = {p.get('name') for p in own}
-            for (saved_name,) in conn.execute('SELECT playlist FROM manifests WHERE account=?', (account['downtify_user'],)):
-                if saved_name not in known:
-                    own.append({'name': saved_name, 'files': [], 'count': 0})
-            for pl in own:
-                name = pl.get('name', '?')
-                try:
-                    if dry:
-                        sources = check_ready(cfg, token, pl, account['source_dir'])
-                        LOG.info('BEREIT %s/%s (%d Dateien)', account['downtify_user'], name, len(sources))
-                    else:
-                        process(cfg, conn, account, token, pl, shared)
-                except Exception as e:
-                    LOG.warning('WARTET %s/%s: %s', account['downtify_user'], name, e)
-        except Exception as e:
-            LOG.error('Konto %s: %s', account.get('downtify_user', '?'), e)
+        if not account.get('enabled') or not account.get('jellyfin_user'):
+            continue
+        username = account['downtify_user']
+        own = [p for p in playlists if p.get('owner') == username and not p.get('liked')]
+        known_names = {p.get('name') for p in own}
+        for (saved_name,) in conn.execute('SELECT playlist FROM manifests WHERE account=?', (username,)):
+            if saved_name not in known_names:
+                own.append({'name': saved_name, 'files': [], 'count': 0, 'owner': username})
+        shared = {}
+        for pl in playlists:
+            for f in set(pl.get('files') or []):
+                shared[f] = shared.get(f, 0) + 1
+        for pl in own:
+            try:
+                if dry:
+                    files = check_ready(cfg, token, pl)
+                    LOG.info('BEREIT %s/%s: %d', username, pl['name'], len(files))
+                else:
+                    process(cfg, conn, account, token, pl, shared)
+            except Exception as e:
+                LOG.warning('WARTET %s/%s: %s', username, pl.get('name'), e)
 
 
-PAGE = r'''<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Vaultune Bridge</title><style>
-:root{color-scheme:dark;font:15px system-ui;background:#0b1220;color:#e6edf7}*{box-sizing:border-box}body{margin:0}header{background:#142136;border-bottom:1px solid #33445a;padding:22px max(20px,calc((100% - 980px)/2))}h1{margin:0;font-size:24px}header p{color:#9fb0c5;margin:6px 0 0}main{max-width:980px;margin:auto;padding:24px 18px}nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px}button{background:#24364d;color:white;border:1px solid #40536a;border-radius:7px;padding:10px 14px;cursor:pointer;font:inherit}button:focus,input:focus,textarea:focus{outline:2px solid #3dd9c3}button.active,.primary{background:#0b807a;border-color:#0b807a}button.danger{background:#903e37;border-color:#903e37}.card{background:#142136;border:1px solid #304157;border-radius:10px;padding:20px;margin:0 0 18px}section{display:none}section.active{display:block}h2{margin:0 0 14px;font-size:18px}label{display:block;margin:12px 0;color:#d4e2f0}input,textarea{display:block;margin-top:5px;background:#0b1220;color:#f2f6fa;border:1px solid #40536a;border-radius:6px;padding:10px;width:100%;font:inherit}textarea{min-height:130px;font-family:monospace}input[type=checkbox]{width:auto;display:inline-block;margin-right:8px}small,.muted{color:#9fb0c5}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.badge{padding:5px 9px;border-radius:5px;background:#344258}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0b1220;padding:12px;border-radius:6px;max-height:440px;overflow:auto}table{border-collapse:collapse;width:100%}td,th{padding:9px;text-align:left;border-bottom:1px solid #33445a}#message{margin-bottom:14px;color:#72dfce;white-space:pre-wrap}.warning{color:#f2ca87}</style></head><body>
-<header><h1>Vaultune Bridge</h1><p>Downtify → Jellyfin · kontrolliertes Verschieben · private Playlists</p></header><main><nav><button class="active" data-tab="overview">Übersicht</button><button data-tab="users">Nutzer-Zuordnung</button><button data-tab="settings">Einstellungen</button><button data-tab="logs">Protokoll</button></nav><div id="message" role="status" aria-live="polite"></div>
-<section class="active" id="overview"><div class="card"><h2>Status</h2><div id="status">Lade …</div><p class="warning">Achtung: Verschieben entfernt die Originaldateien aus Downtify. Das kann Downtifys eigene Playlists beeinträchtigen. Es wird nur bei eindeutiger API-Diagnose verschoben.</p><div class="row"><button id="test" class="primary">Nur prüfen (ohne Verschieben)</button><button id="run" class="danger">Synchronisierung jetzt starten</button></div></div><div class="card"><h2>Playlists</h2><button id="listpls">Playlists laden</button><div id="playlists"></div></div><div class="card"><h2>Verlauf</h2><div id="history"></div></div></section>
-<section id="users"><div class="card"><h2>Downtify-Konten und Jellyfin-Zuordnung</h2><p class="muted">Jedes Konto wird mit seinem Downtify-Passwort authentifiziert. Wähle den Jellyfin-Zielnutzer. Änderungen werden über Speichern übernommen.</p><div id="users-table"></div><div class="row"><button id="adduser">Konto hinzufügen</button><button class="primary" id="saveusers">Zuordnungen speichern</button><button id="refreshusers">Jellyfin-Nutzer laden</button></div></div></section><section id="settings"><div class="card"><h2>Verbindungen und Pfade</h2><label>Downtify URL<input id="downtify_url"></label><label>Jellyfin URL<input id="jellyfin_url"></label><label>Jellyfin API-Key<input type="password" id="jellyfin_api_key" autocomplete="off"></label><label>Downtify-Downloads (Host)<input id="downloads_dir"></label><label>Jellyfin Musikordner (Host)<input id="library_dir"></label><label>Jellyfin-Pfad im Container<input id="jellyfin_container_prefix"></label><label><input type="checkbox" id="auto_sync">Automatische Synchronisierung aktivieren</label><label>Intervall (Sekunden)<input type="number" min="60" max="86400" id="interval_seconds"></label><label>Ruhezeit für Dateien (Sekunden)<input type="number" min="30" max="3600" id="settle_seconds"></label><button id="save" class="primary">Einstellungen speichern</button><p class="muted">Keine pip-Installation nötig. Für automatischen Betrieb muss der systemd-Dienst einmal installiert werden. Die GUI ist nur lokal auf 127.0.0.1 erreichbar.</p></div></section>
-<section id="logs"><div class="card"><h2>Letzte Meldungen</h2><button id="refresh">Aktualisieren</button><pre id="log"></pre></div></section></main><script>
-const csrf='__CSRF__';let accountsDraft=[];let jfUsers=[];const fields=['downtify_url','jellyfin_url','jellyfin_api_key','downloads_dir','library_dir','jellyfin_container_prefix','interval_seconds','settle_seconds'];const $=id=>document.getElementById(id);
-async function api(path,data){const r=await fetch('/api/'+path,{method:data?'POST':'GET',headers:{'Content-Type':'application/json','X-Vaultune-CSRF':csrf},body:data?JSON.stringify(data):undefined});const d=await r.json();if(!r.ok)throw Error(d.error||'HTTP '+r.status);return d}
-function message(s){$('message').textContent=s}async function action(path,data={}){try{message((await api(path,data)).message||'OK');await status()}catch(e){message('Fehler: '+e.message)}}
-async function status(){try{const d=await api('status');$('status').textContent='Automatik: '+(d.auto_sync?'aktiv':'aus')+' · Lauf: '+(d.running?'aktiv':'inaktiv')+' · Konfiguration: '+(d.configured?'vollständig':'unvollständig');$('history').textContent=d.history.map(x=>x.account+' / '+x.playlist+' → '+x.jellyfin_id).join('\n')||'Noch keine erfolgreich erstellten Playlists.'}catch(e){message(e.message)}}
-async function load(){try{const d=await api('config');for(const f of fields)$(f).value=d[f]??'';$('auto_sync').checked=!!d.auto_sync;accountsDraft=d.accounts||[]}catch(e){message(e.message)}}
-async function save(){try{const d={};for(const f of fields)d[f]=$(f).value;d.interval_seconds=Number(d.interval_seconds);d.settle_seconds=Number(d.settle_seconds);d.auto_sync=$('auto_sync').checked;message((await api('config',d)).message)}catch(e){message('Fehler: '+e.message)}}
-async function logs(){try{$('log').textContent=(await api('logs')).lines.join('\n')}catch(e){message(e.message)}}
-document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));document.querySelectorAll('section').forEach(x=>x.classList.remove('active'));b.classList.add('active');$(b.dataset.tab).classList.add('active');if(b.dataset.tab==='settings')load();if(b.dataset.tab==='users')loadUsers();if(b.dataset.tab==='logs')logs()}));
-function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function renderUsers(){let t='<table><thead><tr><th>Downtify-Konto</th><th>Jellyfin-Nutzer</th><th>Passwort</th><th>Quellordner</th><th>Zielordner</th><th>Aktiv</th><th></th></tr></thead><tbody>';accountsDraft.forEach((a,i)=>{t+=`<tr><td><input data-i="${i}" data-key="downtify_user" value="${esc(a.downtify_user)}"></td><td><input data-i="${i}" data-key="jellyfin_user" list="jf-users" value="${esc(a.jellyfin_user||'')}"></td><td><input type="password" data-i="${i}" data-key="password" value="${esc(a.password||'')}"></td><td><input data-i="${i}" data-key="source_dir" value="${esc(a.source_dir||'')}"></td><td><input data-i="${i}" data-key="target_dir" value="${esc(a.target_dir||'')}"></td><td><input type="checkbox" data-i="${i}" data-key="enabled" ${a.enabled?'checked':''}></td><td><button data-remove="${i}">Entfernen</button></td></tr>`});t+='</tbody></table><datalist id="jf-users">'+jfUsers.map(x=>'<option value="'+esc(x)+'">').join('')+'</datalist>';$('users-table').innerHTML=t;$('users-table').querySelectorAll('input').forEach(x=>x.addEventListener('input',()=>accountsDraft[Number(x.dataset.i)][x.dataset.key]=x.type==='checkbox'?x.checked:x.value));$('users-table').querySelectorAll('[data-remove]').forEach(x=>x.addEventListener('click',()=>{accountsDraft.splice(Number(x.dataset.remove),1);renderUsers()}))}
-async function loadUsers(){try{accountsDraft=(await api('config')).accounts||[];try{jfUsers=(await api('users')).users}catch(e){message('Jellyfin-Nutzer konnten noch nicht geladen werden: '+e.message)}renderUsers()}catch(e){message(e.message)}}
-async function saveUsers(){try{message((await api('config',{accounts:accountsDraft})).message)}catch(e){message('Fehler: '+e.message)}}
-$('adduser').addEventListener('click',()=>{accountsDraft.push({downtify_user:'',jellyfin_user:'',password:'',source_dir:'',target_dir:'',enabled:false});renderUsers()});$('saveusers').addEventListener('click',saveUsers);$('refreshusers').addEventListener('click',loadUsers);
-$('save').addEventListener('click',save);$('test').addEventListener('click',()=>action('check'));$('run').addEventListener('click',()=>{if(confirm('Wirklich vollständige Dateien aus Downtify VERSCHIEBEN?'))action('run')});async function playlists(){try{const d=await api('playlists');let t='<table><tr><th>Downtify</th><th>Playlist</th><th>Dateien</th><th></th></tr>';d.playlists.forEach(p=>{t+='<tr><td>'+esc(p.account)+'</td><td>'+esc(p.name)+'</td><td>'+Number(p.count)+'</td><td><button class="manual" data-user="'+esc(p.account)+'" data-name="'+esc(p.name)+'">Jetzt synchronisieren</button></td></tr>'});$('playlists').innerHTML=t+'</table>';document.querySelectorAll('button.manual').forEach(b=>b.addEventListener('click',()=>{if(confirm('Diese Playlist synchronisieren?'))action('playlist',{account:b.dataset.user,name:b.dataset.name})}))}catch(e){message(e.message)}}
-$('listpls').addEventListener('click',playlists);$('refresh').addEventListener('click',logs);status();setInterval(status,15000);
-</script></body></html>'''
+PAGE = r'''<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Vaultune</title><style>
+:root{color-scheme:dark;font:15px system-ui;background:#0d1420;color:#edf3f9}*{box-sizing:border-box}body{margin:0}header{border-bottom:1px solid #29394e;background:#152236;padding:22px max(18px,calc((100% - 940px)/2))}h1{font-size:23px;margin:0}header p{color:#a5b5c9;margin:4px 0 0}main{max-width:940px;margin:auto;padding:22px 16px}nav{display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap}button{font:inherit;cursor:pointer;color:#eaf3f8;background:#273b50;border:1px solid #43596d;border-radius:7px;padding:9px 14px}button.active,button.primary{background:#087c76;border-color:#087c76}button:focus-visible,input:focus-visible{outline:2px solid #56d8ce}section{display:none}section.active{display:block}.panel{border:1px solid #304257;background:#152236;border-radius:10px;padding:22px;margin-bottom:16px}h2{font-size:19px;margin:0 0 10px}p{line-height:1.5}.muted{color:#a5b5c9}.note{color:#f1c988}.fields{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px}label{display:block;margin:12px 0;font-size:13px;color:#bac9d8}input,select{display:block;width:100%;padding:10px;margin-top:5px;border:1px solid #40536a;border-radius:6px;background:#0d1420;color:#edf3f9;font:inherit}input[type=checkbox]{width:auto;display:inline;margin-right:7px}label.inline{font-size:15px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.entry{padding:14px 0;border-top:1px solid #314257}.entry:first-child{border-top:0}.entry h3{margin:0;font-size:16px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#notice{margin:0 0 16px;color:#66dec9;white-space:pre-wrap}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0d1420;padding:12px;border-radius:6px;max-height:380px;overflow:auto}#wizard{border-color:#087c76}@media(max-width:640px){.fields,.grid{grid-template-columns:1fr}.panel{padding:16px}}
+</style></head><body><header><h1>Vaultune</h1><p>Downtify → Jellyfin</p></header><main><div id="notice" role="status" aria-live="polite"></div>
+<div id="wizard" class="panel" hidden><h2>Ersteinrichtung</h2><p class="muted">Verbinde zuerst Jellyfin. Danach ordnest du die Downtify-Konten einzeln zu. Ohne Zuordnung wird nichts verschoben.</p><div class="fields"><label>Jellyfin-Adresse<input id="first-url" value="http://127.0.0.1:8096"></label><label>Jellyfin API-Key<input id="first-key" type="password" autocomplete="off"></label></div><button id="first-save" class="primary">Verbindung speichern und prüfen</button></div>
+<nav id="tabs"><button data-tab="users" class="active">Nutzer</button><button data-tab="playlists">Playlists</button><button data-tab="queue">Queue</button><button data-tab="settings">Verbindungen</button><button data-tab="activity">Aktivität</button></nav>
+<section id="users" class="active"><div class="panel"><h2>Nutzerzuordnung</h2><p class="muted">Nutzer kommen aus beiden APIs. Nicht zugeordnete Konten bleiben inaktiv.</p><div id="userrows"></div><div class="row"><button id="reloadusers">Nutzer aus APIs laden</button><button id="saveusers" class="primary">Zuordnungen speichern</button></div></div></section>
+<section id="playlists"><div class="panel"><h2>Playlists</h2><div class="row"><button id="refreshpls">Aktualisieren</button></div><h3>Downtify</h3><div id="playlistrows" class="muted" style="margin-top:14px"></div><h3>Jellyfin</h3><div id="jfplaylistrows"></div></div></section>
+<section id="queue"><div class="panel"><h2>Manuelle Queue</h2><p class="muted">Nur aktive Nutzer werden verarbeitet. Bei Intervall 0 startet nichts automatisch.</p><button id="runall" class="primary">Synchronisierung starten</button></div></section><section id="settings"><div class="panel"><h2>Verbindungen</h2><div class="fields"><label>Jellyfin URL<input id="jellyfin_url"></label><label>Jellyfin API-Key<input id="jellyfin_api_key" type="password" autocomplete="off"></label><label>Downtify URL<input id="downtify_url"></label><label>Downtify Admin-Benutzer<input id="downtify_admin"></label><label>Downtify Admin-Passwort<input id="downtify_password" type="password"></label><label>Downtify Downloads auf Debian<input id="downloads_dir"></label><label>Musikbibliothek auf Debian<input id="library_dir"></label><label>Musikbibliothek im Jellyfin-Container<input id="jellyfin_container_prefix"></label></div><label>Synchronisierungsintervall in Minuten (0 = nur manuell)<input id="interval_minutes" type="number" min="0" max="1440"></label><div class="row"><button id="savesettings" class="primary">Speichern</button><button id="testconnection">Jellyfin prüfen</button></div><p class="note">Downtify bleibt für Downloads und Metadaten zuständig. Ein Verschieben entfernt die Originaldatei aus Downtifys Ordner.</p></div></section>
+<section id="activity"><div class="panel"><h2>Letzte Vorgänge</h2><button id="refreshlog">Aktualisieren</button><pre id="log"></pre></div></section></main><script>
+const csrf='__CSRF__', $=id=>document.getElementById(id);let mappings=[],dtUsers=[],jfUsers=[],jfPlaylists=[];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function notice(s){$('notice').textContent=s}
+async function api(path,body){const r=await fetch('/api/'+path,{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json','X-Vaultune-CSRF':csrf},body:body===undefined?undefined:JSON.stringify(body)});const d=await r.json();if(!r.ok)throw Error(d.error||'HTTP '+r.status);return d}
+async function act(path,body){try{const d=await api(path,body);notice(d.message||'Gespeichert');return true}catch(e){notice('Fehler: '+e.message);return false}}
+function tab(name){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));document.querySelectorAll('section').forEach(s=>s.classList.toggle('active',s.id===name));if(name==='users')loadUsers();if(name==='playlists')loadPlaylists();if(name==='activity')loadLog();if(name==='settings')loadSettings()}
+document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>tab(b.dataset.tab)));
+async function loadSettings(){try{const c=await api('config');for(const key of ['jellyfin_url','jellyfin_api_key','downtify_url','downtify_admin','downtify_password','downloads_dir','library_dir','jellyfin_container_prefix'])$(key).value=c[key]||'';$('interval_minutes').value=Math.round((c.interval_seconds||0)/60);$('wizard').hidden=!!(c.jellyfin_api_key&&c.downtify_admin&&c.downtify_password)}catch(e){notice(e.message)}}
+async function saveSettings(){const d={};for(const key of ['jellyfin_url','jellyfin_api_key','downtify_url','downtify_admin','downtify_password','downloads_dir','library_dir','jellyfin_container_prefix'])d[key]=$(key).value.trim();d.interval_seconds=Math.max(0,Math.min(86400,Number($('interval_minutes').value)*60||0));d.auto_sync=d.interval_seconds>0;if(await act('config',d))await loadSettings()}
+async function firstSave(){if(await act('config',{jellyfin_url:$('first-url').value.trim(),jellyfin_api_key:$('first-key').value.trim()})){tab('settings');notice('Jetzt Downtify Admin-Zugang eintragen und speichern.')}}
+async function testConnection(){try{const [j,d]=await Promise.all([api('users'),api('dt-users')]);notice('Verbunden: Jellyfin '+j.users.length+' Nutzer, Downtify '+d.users.length+' Nutzer.')}catch(e){notice('API-Verbindung fehlgeschlagen: '+e.message)}}
+function renderUsers(){let rows='';for(const name of dtUsers){let a=mappings.find(x=>x.downtify_user===name)||{downtify_user:name,jellyfin_user:'',enabled:false,custom_target:''};rows+=`<div class="entry"><strong>${esc(name)}</strong><div class="fields"><label>Jellyfin-Nutzer<select data-user="${esc(name)}" data-field="jellyfin_user"><option value="">Nicht zugeordnet</option>${jfUsers.map(j=>`<option value="${esc(j)}" ${a.jellyfin_user===j?'selected':''}>${esc(j)}</option>`).join('')}</select></label><label>Optionaler eigener Zielordner<input data-user="${esc(name)}" data-field="custom_target" value="${esc(a.custom_target||'')}" placeholder="Leer = Stammverzeichnis / Jellyfin-Nutzer"></label><label>Custom-Pfad im Jellyfin-Container<input data-user="${esc(name)}" data-field="custom_container_path" value="${esc(a.custom_container_path||'')}" placeholder="Nur bei externem Zielordner"></label></div><label class="inline"><input type="checkbox" data-user="${esc(name)}" data-field="enabled" ${a.enabled?'checked':''}>Aktiv</label><button type="button" data-folder="${esc(name)}">Nutzerordner löschen</button></div>`} $('userrows').innerHTML=rows||'<p class="muted">Noch keine Downtify-Nutzer verfügbar.</p>';$('userrows').querySelectorAll('[data-field]').forEach(el=>el.addEventListener('change',()=>{let a=mappings.find(x=>x.downtify_user===el.dataset.user);if(!a){a={downtify_user:el.dataset.user,jellyfin_user:'',enabled:false};mappings.push(a)}a[el.dataset.field]=el.type==='checkbox'?el.checked:el.value}));$('userrows').querySelectorAll('[data-folder]').forEach(b=>b.addEventListener('click',async()=>{const name=b.dataset.folder;if(prompt('Zum Löschen des Nutzerordners ORDNER LOESCHEN eingeben:')!=='ORDNER LOESCHEN')return;await act('folder-delete',{downtify_user:name,confirm:'ORDNER LOESCHEN'})}))}
+async function loadUsers(){try{mappings=(await api('config')).accounts||[];const [dt,jf]=await Promise.all([api('dt-users'),api('users')]);dtUsers=dt.users;jfUsers=jf.users;renderUsers()}catch(e){$('userrows').textContent='API-Nutzer konnten nicht geladen werden: '+e.message}}
+async function saveUsers(){mappings=mappings.filter(a=>dtUsers.includes(a.downtify_user));await act('config',{accounts:mappings})}
+async function loadPlaylists(){try{const [dt,jf]=await Promise.all([api('playlists'),api('jf-playlists')]);jfPlaylists=jf.playlists;$('playlistrows').innerHTML=dt.playlists.length?dt.playlists.map(p=>`<div class="entry"><strong>${esc(p.name)}</strong> <span class="muted">${esc(p.owner)} · ${Number(p.count||0)} Titel</span></div>`).join(''):'Keine Downtify-Playlists';$('jfplaylistrows').innerHTML=jfPlaylists.length?jfPlaylists.map(p=>`<div class="entry row"><div style="flex:1"><strong>${esc(p.name)}</strong><div class="muted">${esc(p.user)}</div></div><button data-id="${esc(p.id)}" data-op="rename">Umbenennen</button><button data-id="${esc(p.id)}" data-op="privacy">Öffentlich/Privat</button><button data-id="${esc(p.id)}" data-op="merge">Zusammenführen</button></div>`).join(''):'Keine Jellyfin-Playlists';$('jfplaylistrows').querySelectorAll('button').forEach(b=>b.addEventListener('click',async()=>{const id=b.dataset.id,op=b.dataset.op;let data={id,operation:op};if(op==='rename'){data.name=prompt('Neuer Playlistname:');if(!data.name)return}if(op==='privacy'){data.public=confirm('OK = Öffentlich, Abbrechen = Privat');if(!confirm('Sichtbarkeit wirklich ändern?'))return}if(op==='merge'){const other=prompt('Quell-Playlist-ID: '+jfPlaylists.filter(x=>x.id!==id).map(x=>x.name+'='+x.id).join(', '));if(!other)return;data.source=other;if(!confirm('Titel in Zielplaylist übernehmen? Quelle bleibt bestehen.'))return}if(await act('playlist-manage',data))loadPlaylists()}))}catch(e){$('playlistrows').textContent='Playlists nicht verfügbar: '+e.message}}
+async function loadLog(){try{$('log').textContent=(await api('logs')).lines.join('\n')||'Noch keine Vorgänge.'}catch(e){notice(e.message)}}
+$('reloadusers').addEventListener('click',loadUsers);$('saveusers').addEventListener('click',saveUsers);$('savesettings').addEventListener('click',saveSettings);$('testconnection').addEventListener('click',testConnection);$('first-save').addEventListener('click',firstSave);$('refreshpls').addEventListener('click',loadPlaylists);$('runall').addEventListener('click',()=>{if(confirm('Synchronisierung starten?'))act('run',{})});$('refreshlog').addEventListener('click',loadLog);
+loadSettings();loadUsers();
+</script></body></html>
+'''
 
 STATE = {'running': False, 'last': '', 'thread': None}
 STATE_LOCK = threading.Lock()
@@ -439,23 +455,28 @@ def write_config(data):
     for key in ('downtify_url', 'jellyfin_url'):
         if not str(old[key]).startswith('http://127.0.0.1:'):
             raise ValueError(f'{key}: nur lokale 127.0.0.1-Adresse erlaubt')
-    for key in ('interval_seconds', 'settle_seconds'):
-        old[key] = int(old[key])
-    if not 60 <= old['interval_seconds'] <= 86400 or not 30 <= old['settle_seconds'] <= 3600:
-        raise ValueError('Ungueltiges Intervall')
-    if not isinstance(old['accounts'], list) or any(not isinstance(a, dict) or not a.get('downtify_user') or not a.get('password') for a in old['accounts']):
-        raise ValueError('Konten unvollstaendig')
-    names = [a.get('downtify_user') for a in old['accounts']]
-    if len(names) != len(set(names)):
-        raise ValueError('Doppelte Downtify-Konten')
+    old['settle_seconds'] = max(30, min(3600, int(old.get('settle_seconds', 60))))
+    if not isinstance(old['accounts'], list):
+        raise ValueError('Ungueltige Nutzerzuordnungen')
+    names = []
     for a in old['accounts']:
-        safe(a['downtify_user'])
+        if not isinstance(a, dict):
+            raise ValueError('Ungueltige Zuordnung')
+        name = safe(a.get('downtify_user'))
+        names.append(name)
         if a.get('enabled'):
             safe(a.get('jellyfin_user'))
-            source = Path(a.get('source_dir', '')).resolve()
-            target = Path(a.get('target_dir', '')).resolve()
-            if not source.is_relative_to(Path(old['downloads_dir']).resolve()) or not target.is_relative_to(Path(old['library_dir']).resolve()):
-                raise ValueError('Nutzerordner ausserhalb der erlaubten Basispfade')
+        if a.get('custom_target'):
+            if not str(a.get('custom_container_path', '')).startswith('/'):
+                raise ValueError('Custom-Ziel benoetigt Jellyfin-Containerpfad')
+            target = Path(a['custom_target'])
+            if target.resolve() == Path(old['library_dir']).resolve():
+                raise ValueError('Custom-Ziel darf nicht das Stammverzeichnis sein')
+            if not target.is_absolute() or target.is_symlink() or str(target) in ('/', '/opt', '/mnt') or target.resolve().is_relative_to(Path(old['downloads_dir']).resolve()):
+                raise ValueError('Unsicherer Custom-Zielpfad')
+    if len(names) != len(set(names)):
+        raise ValueError('Doppelte Downtify-Zuordnung')
+    old['interval_seconds'] = max(0, min(86400, int(old.get('interval_seconds', 300))))
     for key in ('downloads_dir', 'library_dir', 'jellyfin_container_prefix'):
         if not str(old[key]).startswith('/'):
             raise ValueError(f'{key} muss absolut sein')
@@ -505,9 +526,9 @@ def start_playlist_worker(username, name):
             if len(accounts) != 1:
                 raise RuntimeError('Nutzer nicht aktiv oder nicht eindeutig')
             a = accounts[0]
-            token = login(cfg, a)
-            pls = request(cfg['downtify_url'], '/playlists', token)
-            selected = [p for p in pls if p.get('mine') is True and p.get('name') == name and not p.get('liked')]
+            token = login(cfg)
+            pls = dt_playlists(cfg, token)
+            selected = [p for p in pls if p.get('owner') == username and p.get('name') == name and not p.get('liked')]
             if len(selected) != 1:
                 raise RuntimeError('Playlist nicht eindeutig')
             shared = {}
@@ -531,9 +552,9 @@ def start_playlist_worker(username, name):
 def scheduler():
     while True:
         cfg = read_config()
-        if cfg.get('auto_sync'):
+        if cfg.get('auto_sync') and cfg.get('interval_seconds', 0) > 0:
             start_worker(False)
-        time.sleep(max(60, min(86400, int(cfg.get('interval_seconds', 300)))))
+        time.sleep(30 if not cfg.get('interval_seconds') else max(60, min(86400, int(cfg['interval_seconds']))))
 
 
 def install_service():
@@ -551,7 +572,7 @@ def install_service():
     unit.write_text('[Unit]\nDescription=Vaultune Bridge\nAfter=network-online.target docker.service\nWants=network-online.target\n[Service]\nType=simple\nExecStart=/usr/bin/python3 /opt/jfms/vaultune/vaultune.py\nWorkingDirectory=/opt/jfms/vaultune\nRestart=on-failure\nRestartSec=10\n[Install]\nWantedBy=multi-user.target\n')
     for cmd in (['systemctl', 'daemon-reload'], ['systemctl', 'enable', 'vaultune-bridge.service']):
         subprocess.run(cmd, check=True, timeout=20)
-    return 'Dienst installiert. Nach Beenden dieser GUI mit sudo systemctl start vaultune-bridge starten.'
+    return 'Dienst installiert'
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -611,23 +632,28 @@ class Handler(BaseHTTPRequestHandler):
                 self.send(200, PAGE.replace('__CSRF__', CSRF), 'text/html')
             elif self.path == '/api/config':
                 self.send(200, read_config())
+            elif self.path == '/api/dt-users':
+                cfg = config()
+                token = login(cfg)
+                rows = request(cfg['downtify_url'], '/api/users', token)
+                if not isinstance(rows, list):
+                    raise RuntimeError('Downtify-Nutzerliste ungueltig')
+                self.send(200, {'users': sorted({u['username'] for u in rows if u.get('username')})})
+            elif self.path == '/api/users':
+                cfg = config()
+                self.send(200, {'users': sorted(u['Name'] for u in jf(cfg, '/Users') if u.get('Name'))})
             elif self.path == '/api/playlists':
                 cfg = config()
-                items = []
-                for a in cfg['accounts']:
-                    if not a.get('enabled') or not a.get('jellyfin_user') or not a.get('source_dir') or not a.get('target_dir'):
-                        continue
-                    token = login(cfg, a)
-                    for pl in request(cfg['downtify_url'], '/playlists', token):
-                        if pl.get('mine') is True and not pl.get('liked'):
-                            items.append({'account': a['downtify_user'], 'name': pl['name'], 'count': pl.get('count', 0)})
-                self.send(200, {'playlists': items})
-            elif self.path == '/api/users':
-                cfg = read_config()
-                if not cfg.get('jellyfin_api_key'):
-                    raise RuntimeError('Jellyfin API-Key fehlt')
-                users = jf(cfg, '/Users')
-                self.send(200, {'users': sorted(u['Name'] for u in users if u.get('Name'))})
+                token = login(cfg)
+                rows = dt_playlists(cfg, token)
+                self.send(200, {'playlists': [{'owner': p.get('owner'), 'name': p.get('name'), 'count': p.get('count'), 'manual': p.get('manual'), 'visibility': p.get('visibility'), 'files': p.get('files', [])} for p in rows if not p.get('liked')]})
+            elif self.path == '/api/jf-playlists':
+                cfg = config()
+                out = []
+                for u in jf(cfg, '/Users'):
+                    for pl in jf(cfg, f"/Users/{u['Id']}/Items", params={'Recursive':'true','IncludeItemTypes':'Playlist','Limit':10000}).get('Items',[]):
+                        out.append({'id':pl['Id'],'name':pl.get('Name'),'user':u['Name']})
+                self.send(200, {'playlists':out})
             elif self.path == '/api/status':
                 cfg = read_config()
                 history = []
@@ -665,6 +691,41 @@ class Handler(BaseHTTPRequestHandler):
                     self.send(409, {'error': 'Lauf bereits aktiv'})
                 else:
                     self.send(200, {'message': 'Pruefung gestartet' if self.path == '/api/check' else 'Synchronisierung gestartet'})
+            elif self.path == '/api/folder-delete':
+                cfg = config()
+                username = data.get('downtify_user')
+                mapped = [a for a in cfg['accounts'] if a.get('downtify_user') == username]
+                if len(mapped) != 1 or data.get('confirm') != 'ORDNER LOESCHEN':
+                    raise ValueError('Explizite Bestaetigung fehlt')
+                a = mapped[0]
+                root = Path(cfg['library_dir']).resolve()
+                target = Path(a.get('custom_target') or root / safe(a['jellyfin_user'])).resolve()
+                if not target.is_relative_to(root) or target == root or not target.is_dir():
+                    raise ValueError('Ordner ausserhalb Stammverzeichnis oder nicht vorhanden')
+                import shutil
+                shutil.rmtree(target)
+                self.send(200, {'message':'Nutzerordner entfernt'})
+            elif self.path == '/api/playlist-manage':
+                cfg = config()
+                pid = str(data.get('id', ''))
+                operation = data.get('operation')
+                if not pid or operation not in ('rename','privacy','merge'):
+                    raise ValueError('Ungueltige Playlist-Aktion')
+                if operation == 'rename':
+                    name = safe(data.get('name'))
+                    jf(cfg, f'/Playlists/{pid}', method='POST', data={'Name':name})
+                elif operation == 'privacy':
+                    jf(cfg, f'/Playlists/{pid}', method='POST', data={'IsPublic':bool(data.get('public'))})
+                else:
+                    other = str(data.get('source',''))
+                    if not other or other == pid:
+                        raise ValueError('Quellplaylist fehlt')
+                    source_ids = playlist_items(cfg, other, data.get('user_id',''))
+                    existing = playlist_items(cfg, pid, data.get('user_id',''))
+                    add = sorted(source_ids - existing)
+                    for i in range(0,len(add),100):
+                        jf(cfg, f'/Playlists/{pid}/Items', method='POST', params={'Ids':','.join(add[i:i+100]),'UserId':data.get('user_id','')})
+                self.send(200, {'message':'Playlist aktualisiert'})
             elif self.path == '/api/playlist':
                 if not isinstance(data, dict):
                     raise ValueError('Ungueltige Anfrage')
@@ -693,14 +754,12 @@ def main():
     LOG.addHandler(memory)
     BASE.mkdir(parents=True, exist_ok=True)
     if args.install_service:
-        print(install_service())
+        install_service()
         subprocess.run(['systemctl', 'start', 'vaultune-bridge.service'], check=True, timeout=20)
-        print('Dienst gestartet; GUI: http://127.0.0.1:8099')
         return
     if not (args.once or args.check or args.gui) and os.geteuid() == 0 and not os.environ.get('INVOCATION_ID'):
-        print(install_service())
+        install_service()
         subprocess.run(['systemctl', 'start', 'vaultune-bridge.service'], check=True, timeout=20)
-        print('Vaultune Bridge laeuft als Dienst. GUI: http://127.0.0.1:8099')
         return
     lock = (BASE / 'bridge.lock').open('w')
     try:
@@ -723,7 +782,7 @@ def main():
 if __name__ == '__main__':
     main()
 __VAULTUNE_PYTHON_SOURCE_87a2e6__
-EXPECTED=2f02debaba043ea81822b19e819cd2af603ba9551ce4fc83676e6bcabbe2cc57
+EXPECTED=fff384ffada3f4f497976c3015b44b97d11862e5cc6ea97c6659b76afc160bb9
 ACTUAL=$(sha256sum "$TMP" | cut -d ' ' -f 1)
 if [ "$ACTUAL" != "$EXPECTED" ]; then echo "Datei beschaedigt: SHA256 ungleich. Bestehender Dienst bleibt erhalten." >&2; rm -f "$TMP"; exit 1; fi
 python3 -m py_compile "$TMP"
@@ -741,7 +800,7 @@ if not auth.exists():
     auth.chmod(0o600)
     print('NEUER GUI-LOGIN: admin / '+password)
 else:
-    print('Bestehendes GUI-Adminpasswort bleibt erhalten.')
+    pass
 PYCODE
 python3 "$TARGET/vaultune.py" --install-service
 systemctl restart vaultune-bridge.service
@@ -749,6 +808,5 @@ systemctl is-active --quiet vaultune-bridge.service
 systemctl show -p ExecStart vaultune-bridge.service | grep -Fq '/opt/jfms/vaultune/vaultune.py'
 if [ -d /opt/vaultune-bridge ] && [ ! -L /opt/vaultune-bridge ]; then
   rm -rf -- /opt/vaultune-bridge
-  echo "Alten Bridge-Pfad entfernt."
 fi
-printf '\nBridge aktiv. GUI: http://127.0.0.1:8099\nBackup: %s\n' "$BACKUP"
+printf '\nFertig. Web-GUI: http://127.0.0.1:8099\n'
