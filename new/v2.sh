@@ -311,6 +311,11 @@ def check_ready(cfg, token, pl, source_dir=None):
     queue = request(cfg['downtify_url'], '/api/queue', token)
     if not isinstance(queue, list) or any(x.get('status') not in ('done', 'complete', 'completed') for x in queue):
         raise RuntimeError('Downtify-Queue noch aktiv, fehlerhaft oder unbekannt')
+    missing = request(cfg['downtify_url'], '/api/queue/missing', token)
+    if not isinstance(missing, dict) or not isinstance(missing.get('songs'), list):
+        raise RuntimeError('Downtify-Fehlliste nicht lesbar')
+    if missing['songs']:
+        raise RuntimeError(f"Downtify meldet {len(missing['songs'])} fehlende Downloads; keine Übertragung")
     verify_report(cfg, token, name, files)
     root = Path(source_dir or cfg['downloads_dir']).resolve()
     global_root = Path(cfg['downloads_dir']).resolve()
@@ -932,7 +937,7 @@ def main():
 if __name__ == '__main__':
     main()
 __VAULTUNE_PYTHON_SOURCE_87a2e6__
-EXPECTED=fd01ba0fab289bef2c9596b1aa719753d1cdb849e2586bc8d9ba7cf9b0a9aaa5
+EXPECTED=b60190457dab62248997a423e763b8f728e83444fd645aeca934b2f77f78bc31
 ACTUAL=$(sha256sum "$TMP" | cut -d ' ' -f 1)
 if [ "$ACTUAL" != "$EXPECTED" ]; then echo "Datei beschaedigt: SHA256 ungleich. Bestehender Dienst bleibt erhalten." >&2; rm -f "$TMP"; exit 1; fi
 python3 -m py_compile "$TMP"
