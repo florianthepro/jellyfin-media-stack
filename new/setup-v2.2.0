@@ -71,6 +71,7 @@ DEFAULTS = {
     'downtify_password': '',
     'interval_seconds': 0,
     'scan_wait_seconds': 600,
+    'wait_for_scan': False,
     'settle_seconds': 60,
     'web_port': 8099,
     'auto_sync': False,
@@ -364,6 +365,78 @@ def transfer_verified(src, dest, size, mtime_ns, digest):
             temp.unlink()
 
 
+SCAN_LOCK = threading.Lock()
+SCAN_MONITOR = {'thread': None, 'event': None, 'status': 'idle'}
+
+def scan_task(cfg):
+    tasks = jf(cfg, '/ScheduledTasks')
+    if not isinstance(tasks, list):
+        raise RuntimeError('Jellyfin ScheduledTasks: ungueltige Antwort')
+    matches = [t for t in tasks if isinstance(t, dict) and str(t.get('Key', '')).casefold() == 'refreshlibrary']
+    if len(matches) != 1:
+        raise RuntimeError('Jellyfin Scan-Aufgabe RefreshLibrary nicht eindeutig gefunden')
+    state = matches[0].get('State')
+    if state not in ('Idle', 'Running', 'Cancelling'):
+        raise RuntimeError('Jellyfin Scan-Status unbekannt: ' + str(state))
+    return matches[0]
+
+def monitor_scan(cfg, event):
+    try:
+        started = False
+        for _ in range(30):
+            task = scan_task(cfg)
+            if task['State'] in ('Running', 'Cancelling'):
+                started = True
+                break
+            time.sleep(0.5)
+        if not started:
+            LOG.warning('SCAN: Start nach 15 Sekunden nicht bestaetigt; keine Fertigmeldung angenommen')
+            with SCAN_LOCK:
+                SCAN_MONITOR['status'] = 'unconfirmed'
+            return
+        LOG.info('SCAN: Jellyfin meldet laufenden Bibliotheksscan')
+        with SCAN_LOCK:
+            SCAN_MONITOR['status'] = 'running'
+        while True:
+            if event.wait(60):
+                return
+            task = scan_task(cfg)
+            if task['State'] == 'Idle':
+                result = task.get('LastExecutionResult') or {}
+                status = str(result.get('Status', ''))
+                LOG.info('SCAN: Jellyfin meldet Idle; letzter Status: %s', status or 'unbekannt')
+                with SCAN_LOCK:
+                    SCAN_MONITOR['status'] = 'idle' if status.lower() == 'completed' else 'finished_unverified'
+                return
+    except Exception as exc:
+        LOG.warning('SCAN: Status nicht verifizierbar: %s', exc)
+        with SCAN_LOCK:
+            SCAN_MONITOR['status'] = 'unknown'
+    finally:
+        event.set()
+
+def trigger_scan(cfg):
+    with SCAN_LOCK:
+        thread = SCAN_MONITOR['thread']
+        if thread is not None and thread.is_alive():
+            return SCAN_MONITOR['event']
+    try:
+        current = scan_task(cfg)
+        if current['State'] in ('Running', 'Cancelling'):
+            LOG.info('SCAN: Jellyfin-Scan laeuft bereits, kein zweiter Start')
+        else:
+            jf(cfg, '/Library/Refresh', method='POST')
+            LOG.info('SCAN: Jellyfin-Bibliotheksscan angefordert')
+    except Exception as exc:
+        LOG.warning('SCAN: Start/Status nicht bestaetigt: %s', exc)
+        return None
+    event = threading.Event()
+    thread = threading.Thread(target=monitor_scan, args=(cfg, event), daemon=True)
+    with SCAN_LOCK:
+        SCAN_MONITOR.update(thread=thread, event=event, status='starting')
+    thread.start()
+    return event
+
 def process(cfg, conn, account, token, pl, shared):
     dt_user = safe(account['downtify_user'])
     jf_name = safe(account['jellyfin_user'])
@@ -431,16 +504,14 @@ def process(cfg, conn, account, token, pl, shared):
     if not ready:
         return
     progress('Jellyfin Bibliotheksscan', f'{jf_name} / {name}')
-    jf(cfg, '/Library/Refresh', method='POST')
+    scan_event = trigger_scan(cfg)
     container_base = account.get('custom_container_path') if account.get('custom_target') else None
     expected = [str(Path(container_base) / p.relative_to(user_target) if container_base else Path(cfg['jellyfin_container_prefix']) / p.relative_to(root)) for p in ready]
-    available = {}
-    deadline = time.monotonic() + cfg['scan_wait_seconds']
-    while time.monotonic() < deadline:
-        available = all_audio(cfg, uid)
-        if all(p in available for p in expected):
-            break
-        time.sleep(5)
+    if cfg.get('wait_for_scan', False) and scan_event is not None:
+        progress('Jellyfin Scan', 'Auf Scan-Ende warten (optional)')
+        if not scan_event.wait(max(1, int(cfg.get('scan_wait_seconds', 600)))):
+            LOG.info('SCAN: Wartezeit abgelaufen; fehlende Titel folgen im naechsten Durchgang')
+    available = all_audio(cfg, uid)
     ids = list(dict.fromkeys(available[p] for p in expected if p in available))
     if not ids:
         LOG.info('OFFEN %s/%s: Jellyfin indexiert noch', dt_user, name)
@@ -528,7 +599,11 @@ main{max-width:1050px;margin:0 auto;padding:20px 18px}#notice{white-space:pre-wr
 section{display:none;min-width:0}section.active{display:block}.panel{border:1px solid #2b4054;background:#162439;border-radius:12px;padding:22px;margin-bottom:15px}h2{font-size:20px;margin:0 0 6px;letter-spacing:-.4px}h3{font-size:15px;margin:20px 0 9px}p{margin:0 0 15px}.muted{color:#9cb0c4}.note{color:#e9c88b}.sectionhead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}.sectionhead p{margin:4px 0}.badge{font-size:12px;color:#8edbd1}.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}label{display:block;color:#b9c8d7;font-size:13px;margin:8px 0}input,select{display:block;width:100%;padding:10px 11px;margin-top:5px;background:#0e1929;color:#f2f6fa;border:1px solid #3a5067;border-radius:8px}input[type=checkbox]{display:inline;width:auto;margin:0 7px 0 0}.inline{white-space:nowrap}.toolbar,.actionbar{display:flex;justify-content:flex-end;gap:9px;margin-top:16px}.stack{display:grid;gap:8px}.entry{padding:12px 0;border-bottom:1px solid #2d4053}.entry:last-child{border-bottom:0}.entry strong{font-weight:650}.entry .fields{flex:1}.userlist .entry{display:grid;grid-template-columns:minmax(100px,1fr) minmax(190px,2fr) auto;gap:10px;align-items:center}.userlist .entry .advanced{grid-column:1/-1}.userlist .entry label{margin:0}.userlist .entry .fields{display:block}.userlist .entry .fields label{display:block}.userlist .entry select{width:100%}.userlist .entry .inline{font-size:13px}.advanced{color:#a9bfd0;font-size:13px}.advanced summary{cursor:pointer;padding:7px 0}.danger button{border-color:#995b5b;color:#ffbaba}.compactrow{display:flex;justify-content:space-between;gap:14px;align-items:center;border-bottom:1px solid #304358;padding:11px 0}.compactrow small{color:#9cb0c4;display:block}.logrow{padding:11px 13px;background:#0f1d2e;border-left:3px solid #49627a;border-radius:6px;overflow-wrap:anywhere;font-size:12px}.logrow.bad{border-color:#e68a8a}.logrow.good{border-color:#58c5a6}.statusbar{font-size:12px;color:#a4bacd;padding:8px 0 12px}.inventory{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.inventory-card{background:#111e30;border:1px solid #2c4054;border-radius:10px;padding:14px;min-width:0}.inventory-card .stack{max-height:380px;overflow:auto}.inventory-card .entry{font-size:13px;overflow-wrap:anywhere}.inventory-card .entry strong{display:block}.inventory-card .entry .muted{font-size:12px}.runbox{display:flex;justify-content:space-between;gap:16px;align-items:center}.runbox p{margin:0}.runbox button{flex:none}#jobsteps{max-height:240px;overflow:auto}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0c1726;border-radius:8px;padding:12px;max-height:350px;overflow:auto}#wizard{border-color:#128c85}
 @media(max-width:800px){.workspace{grid-template-columns:1fr;gap:12px}nav#tabs{grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}nav#tabs button{text-align:center;padding:11px 4px;font-size:12px}.inventory{grid-template-columns:1fr}.panel{padding:16px}}
 @media(max-width:560px){main{padding:14px 12px}header{padding:13px}.versionlabel{display:none}nav#tabs{grid-template-columns:repeat(3,minmax(0,1fr))}.fields{grid-template-columns:1fr}.userlist .entry{grid-template-columns:1fr;gap:8px}.userlist .entry .advanced{grid-column:1}.sectionhead{flex-wrap:wrap}.mainstate{flex-wrap:wrap}.mainstate button{margin-left:auto}.runbox{align-items:stretch;flex-direction:column}.runbox button{width:100%}.compactrow{align-items:flex-start;flex-direction:column}}
-</style></head><body>
+
+/* v2.1: mobile clarity and live inventory */
+@media(max-width:640px){nav#tabs{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}nav#tabs button{font-size:13px;min-height:43px;padding:10px 8px}.userlist .entry{padding:11px 0;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px}.userlist .entry>strong{grid-column:1;font-size:14px}.userlist .entry>.inline{grid-column:2;grid-row:1}.userlist .entry>.fields{grid-column:1/-1}.userlist .entry>.advanced{grid-column:1/-1}.userlist .entry select{margin-top:3px}.userlist .entry label{font-size:12px}.panel{padding:14px}.mainstate{padding:12px}.inventory-card{padding:12px}.inventory-card .entry{padding:9px 0}.actionbar{flex-wrap:wrap}.actionbar button{flex:1 1 auto}}
+@media(max-width:380px){.brand h1{font-size:19px}.mainstate strong{font-size:14px}}
+.scan-option{display:flex;align-items:center;gap:8px;margin:16px 0}.scan-option input{margin:0;flex:none}</style></head><body>
 <header><div class="header-inner"><div class="brand"><h1>Vaultune</h1><small>Downtify → Jellyfin</small></div><span class="versionlabel">Bridge V2</span></div></header>
 <main><div id="notice" role="status" aria-live="polite"></div>
 <div id="mainstate" class="mainstate"><span id="mainlight" class="dot"></span><div class="statecopy"><strong id="maintitle">Status wird geladen</strong><small id="mainsub">Verbindung wird geprüft.</small></div><button id="stateaction" type="button">Details</button></div>
@@ -539,7 +614,7 @@ section{display:none;min-width:0}section.active{display:block}.panel{border:1px 
 <section id="playlists"><div class="panel"><div class="sectionhead"><div><h2>Playlists</h2><p class="muted">Bestand in beiden Diensten. Automatisch aktualisiert.</p></div></div><div class="inventory"><div class="inventory-card"><div class="sectionhead"><strong>Downtify</strong><span id="dtcount" class="badge"></span></div><div id="playlistrows" class="stack"></div></div><div class="inventory-card"><div class="sectionhead"><strong>Jellyfin</strong><span id="jfcount" class="badge"></span></div><div id="jfplaylistrows" class="stack"></div></div></div></div></section>
 <section id="queue"><div class="panel"><h2>Übertragung</h2><div class="runbox"><p class="muted">Verfügbare Titel werden übertragen. Offene Downloads folgen beim nächsten Durchgang.</p><button id="runall" class="primary">Synchronisierung starten</button></div></div></section>
 <section id="activity"><div class="panel"><h2>Aktivität</h2><p class="muted">Letzte Ergebnisse und offene Vorgänge.</p><div id="activitysummary" class="statusbar"></div><div id="activityrows" class="stack"></div><details class="advanced"><summary>Technisches Protokoll</summary><pre id="log"></pre></details><h3>Downtify-Queue</h3><div id="issues" class="stack"></div></div></section>
-<section id="settings"><div class="panel"><h2>Einstellungen</h2><div class="fields"><label>Jellyfin URL<input id="jellyfin_url"></label><label>Jellyfin API-Key<input id="jellyfin_api_key" type="password"></label><label>Downtify URL<input id="downtify_url"></label><label>Downtify Admin<input id="downtify_admin"></label><label>Downtify Passwort<input id="downtify_password" type="password"></label><label>Downloads auf Debian<input id="downloads_dir"></label><label>Musikverzeichnis auf Debian<input id="library_dir"></label><label>Pfad im Jellyfin-Container<input id="jellyfin_container_prefix"></label></div><label>Automatisches Intervall in Minuten (0 = aus)<input id="interval_minutes" type="number" min="0" max="1440"></label><div class="row"><button id="savesettings" class="primary">Speichern</button><button id="testconnection">Verbindung prüfen</button></div></div></section>
+<section id="settings"><div class="panel"><h2>Einstellungen</h2><div class="fields"><label>Jellyfin URL<input id="jellyfin_url"></label><label>Jellyfin API-Key<input id="jellyfin_api_key" type="password"></label><label>Downtify URL<input id="downtify_url"></label><label>Downtify Admin<input id="downtify_admin"></label><label>Downtify Passwort<input id="downtify_password" type="password"></label><label>Downloads auf Debian<input id="downloads_dir"></label><label>Musikverzeichnis auf Debian<input id="library_dir"></label><label>Pfad im Jellyfin-Container<input id="jellyfin_container_prefix"></label></div><label>Automatisches Intervall in Minuten (0 = aus)<input id="interval_minutes" type="number" min="0" max="1440"></label><label class="scan-option"><input id="wait_for_scan" type="checkbox"> Auf Jellyfin-Bibliotheksscan warten (standardmäßig aus)</label><div class="row"><button id="savesettings" class="primary">Speichern</button><button id="testconnection">Verbindung prüfen</button></div></div></section>
 </div></main><script>
 const csrf='__CSRF__', $=id=>document.getElementById(id);let mappings=[],dtUsers=[],jfUsers=[],jfPlaylists=[];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -548,14 +623,14 @@ async function api(path,body){const r=await fetch('/api/'+path,{method:body===un
 async function act(path,body){try{const d=await api(path,body);notice(d.message||'Gespeichert');return true}catch(e){notice('Fehler: '+e.message);return false}}
 function tab(name){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));document.querySelectorAll('section').forEach(s=>s.classList.toggle('active',s.id===name));if(name==='users')loadUsers();if(name==='playlists')loadPlaylists();if(name==='activity'){loadLog();loadIssues()};if(name==='settings')loadSettings();if(name==='queue')pollJob()}
 document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>tab(b.dataset.tab)));
-async function loadSettings(){try{const c=await api('config');$('first-root').value=c.library_dir||'/mnt/media/vaultune/music';for(const key of ['jellyfin_url','jellyfin_api_key','downtify_url','downtify_admin','downtify_password','downloads_dir','library_dir','jellyfin_container_prefix'])$(key).value=c[key]||'';$('interval_minutes').value=Math.round((c.interval_seconds||0)/60);$('wizard').hidden=!!(c.jellyfin_api_key&&c.downtify_admin&&c.downtify_password);$('tabs').hidden=!$('wizard').hidden?true:false;document.querySelectorAll('main section').forEach(x=>x.hidden=!$('wizard').hidden)}catch(e){notice(e.message)}}
-async function saveSettings(){const d={};for(const key of ['jellyfin_url','jellyfin_api_key','downtify_url','downtify_admin','downtify_password','downloads_dir','library_dir','jellyfin_container_prefix'])d[key]=$(key).value.trim();d.interval_seconds=Math.max(0,Math.min(86400,Number($('interval_minutes').value)*60||0));d.auto_sync=d.interval_seconds>0;if(await act('config',d))await loadSettings()}
+async function loadSettings(){try{const c=await api('config');$('first-root').value=c.library_dir||'/mnt/media/vaultune/music';for(const key of ['jellyfin_url','jellyfin_api_key','downtify_url','downtify_admin','downtify_password','downloads_dir','library_dir','jellyfin_container_prefix'])$(key).value=c[key]||'';$('interval_minutes').value=Math.round((c.interval_seconds||0)/60);$('wait_for_scan').checked=!!c.wait_for_scan;$('wizard').hidden=!!(c.jellyfin_api_key&&c.downtify_admin&&c.downtify_password);$('tabs').hidden=!$('wizard').hidden?true:false;document.querySelectorAll('main section').forEach(x=>x.hidden=!$('wizard').hidden)}catch(e){notice(e.message)}}
+async function saveSettings(){const d={};for(const key of ['jellyfin_url','jellyfin_api_key','downtify_url','downtify_admin','downtify_password','downloads_dir','library_dir','jellyfin_container_prefix'])d[key]=$(key).value.trim();d.interval_seconds=Math.max(0,Math.min(86400,Number($('interval_minutes').value)*60||0));d.wait_for_scan=$('wait_for_scan').checked;d.auto_sync=d.interval_seconds>0;if(await act('config',d))await loadSettings()}
 async function firstSave(){const d={jellyfin_url:$('first-url').value.trim(),jellyfin_api_key:$('first-key').value.trim(),downtify_url:$('first-dt-url').value.trim(),downtify_admin:$('first-dt-admin').value.trim(),downtify_password:$('first-dt-pass').value,library_dir:$('first-root').value.trim()};try{await api('setup-test',d);await api('config',d);$('wizard').hidden=true;$('tabs').hidden=false;document.querySelectorAll('main section').forEach(x=>x.hidden=false);notice('Beide APIs verbunden. Jetzt Nutzer zuordnen.');tab('users')}catch(e){notice('Einrichtung: '+e.message)}}
 async function testConnection(){try{const [j,d]=await Promise.all([api('users'),api('dt-users')]);notice('Verbunden: Jellyfin '+j.users.length+' Nutzer, Downtify '+d.users.length+' Nutzer.')}catch(e){notice('API-Verbindung fehlgeschlagen: '+e.message)}}
 function renderUsers(){$('usercount').textContent=dtUsers.length+' Ordner';let rows='';for(const name of dtUsers){let a=mappings.find(x=>x.downtify_user===name)||{downtify_user:name,jellyfin_user:'',enabled:false,custom_target:''};rows+=`<div class="entry"><strong>${esc(name)}</strong><div class="fields"><label>Jellyfin-Nutzer<select data-user="${esc(name)}" data-field="jellyfin_user"><option value="">Nicht zugeordnet</option>${jfUsers.map(j=>`<option value="${esc(j)}" ${a.jellyfin_user===j?'selected':''}>${esc(j)}</option>`).join('')}</select></label><details class="advanced"><summary>Eigener Zielordner</summary><label>Abweichender Zielpfad<input data-user="${esc(name)}" data-field="custom_target" value="${esc(a.custom_target||'')}" placeholder="Standard: Stammverzeichnis / Nutzer"></label></details></div><label class="inline"><input type="checkbox" data-user="${esc(name)}" data-field="enabled" ${a.enabled?'checked':''}>Aktiv</label><details class="advanced danger"><summary>Ordnerverwaltung</summary><button type="button" data-folder="${esc(name)}">Nutzerordner endgültig löschen</button></details></div>`} $('userrows').innerHTML=rows||'<p class="muted">Noch keine Downtify-Nutzer verfügbar.</p>';$('userrows').querySelectorAll('[data-field]').forEach(el=>el.addEventListener('change',()=>{let a=mappings.find(x=>x.downtify_user===el.dataset.user);if(!a){a={downtify_user:el.dataset.user,jellyfin_user:'',enabled:false};mappings.push(a)}a[el.dataset.field]=el.type==='checkbox'?el.checked:el.value}));$('userrows').querySelectorAll('[data-folder]').forEach(b=>b.addEventListener('click',async()=>{const name=b.dataset.folder;if(prompt('Zum Löschen des Nutzerordners ORDNER LOESCHEN eingeben:')!=='ORDNER LOESCHEN')return;await act('folder-delete',{downtify_user:name,confirm:'ORDNER LOESCHEN'})}))}
 async function loadUsers(){try{mappings=(await api('config')).accounts||[];const [dt,jf]=await Promise.all([api('dt-users'),api('users')]);dtUsers=dt.users;jfUsers=jf.users;renderUsers()}catch(e){$('userrows').textContent='API-Nutzer konnten nicht geladen werden: '+e.message}}
 async function saveUsers(){mappings=mappings.filter(a=>dtUsers.includes(a.downtify_user));await act('config',{accounts:mappings})}
-async function loadPlaylists(){try{const [dt,jf]=await Promise.all([api('playlists'),api('jf-playlists')]);jfPlaylists=jf.playlists;$('dtcount').textContent=dt.playlists.length+' Playlists';$('jfcount').textContent=jfPlaylists.length+' Playlists';$('playlistrows').innerHTML=dt.playlists.length?dt.playlists.map(p=>`<div class="entry"><strong>${esc(p.name)}</strong> <span class="muted">${esc(p.owner)} · ${Number(p.count||0)} Titel</span></div>`).join(''):'Keine Downtify-Playlists';$('jfplaylistrows').innerHTML=jfPlaylists.length?jfPlaylists.map(p=>`<div class="entry row"><div style="flex:1"><strong>${esc(p.name)}</strong><div class="muted">${esc(p.user)}</div></div><details class="advanced"><summary>Verwalten</summary><div class="row"><button data-id="${esc(p.id)}" data-op="rename">Umbenennen</button><button data-id="${esc(p.id)}" data-op="privacy">Öffentlich/Privat</button><button data-id="${esc(p.id)}" data-op="merge">Zusammenführen</button></div></details></div>`).join(''):'Keine Jellyfin-Playlists';$('jfplaylistrows').querySelectorAll('button').forEach(b=>b.addEventListener('click',async()=>{const id=b.dataset.id,op=b.dataset.op;let data={id,operation:op};if(op==='rename'){data.name=prompt('Neuer Playlistname:');if(!data.name)return}if(op==='privacy'){data.public=confirm('OK = Öffentlich, Abbrechen = Privat');if(!confirm('Sichtbarkeit wirklich ändern?'))return}if(op==='merge'){const other=prompt('Quell-Playlist-ID: '+jfPlaylists.filter(x=>x.id!==id).map(x=>x.name+'='+x.id).join(', '));if(!other)return;data.source=other;if(!confirm('Titel in Zielplaylist übernehmen? Quelle bleibt bestehen.'))return}if(await act('playlist-manage',data))loadPlaylists()}))}catch(e){$('playlistrows').textContent='Playlists nicht verfügbar: '+e.message}}
+let playlistsLoading=false,lastPlaylistSnapshot='';async function loadPlaylists(){if(playlistsLoading)return;playlistsLoading=true;try{const [dt,jf]=await Promise.all([api('playlists'),api('jf-playlists')]);const snapshot=JSON.stringify([dt.playlists,jf.playlists]);if(snapshot===lastPlaylistSnapshot)return;lastPlaylistSnapshot=snapshot;jfPlaylists=jf.playlists;$('dtcount').textContent=dt.playlists.length+' Playlists';$('jfcount').textContent=jfPlaylists.length+' Playlists';$('playlistrows').innerHTML=dt.playlists.length?dt.playlists.map(p=>`<div class="entry"><strong>${esc(p.name)}</strong> <span class="muted">${esc(p.owner)} · ${Number(p.count||0)} Titel</span></div>`).join(''):'Keine Downtify-Playlists';$('jfplaylistrows').innerHTML=jfPlaylists.length?jfPlaylists.map(p=>`<div class="entry row"><div style="flex:1"><strong>${esc(p.name)}</strong><div class="muted">${esc(p.user)}</div></div><details class="advanced"><summary>Verwalten</summary><div class="row"><button data-id="${esc(p.id)}" data-op="rename">Umbenennen</button><button data-id="${esc(p.id)}" data-op="privacy">Öffentlich/Privat</button><button data-id="${esc(p.id)}" data-op="merge">Zusammenführen</button></div></details></div>`).join(''):'Keine Jellyfin-Playlists';$('jfplaylistrows').querySelectorAll('button').forEach(b=>b.addEventListener('click',async()=>{const id=b.dataset.id,op=b.dataset.op;let data={id,operation:op};if(op==='rename'){data.name=prompt('Neuer Playlistname:');if(!data.name)return}if(op==='privacy'){data.public=confirm('OK = Öffentlich, Abbrechen = Privat');if(!confirm('Sichtbarkeit wirklich ändern?'))return}if(op==='merge'){const other=prompt('Quell-Playlist-ID: '+jfPlaylists.filter(x=>x.id!==id).map(x=>x.name+'='+x.id).join(', '));if(!other)return;data.source=other;if(!confirm('Titel in Zielplaylist übernehmen? Quelle bleibt bestehen.'))return}if(await act('playlist-manage',data))loadPlaylists()}))}catch(e){$('playlistrows').textContent='Playlists nicht verfügbar: '+e.message}finally{playlistsLoading=false}}
 async function loadIssues(){try{const d=await api('queue-issues');$('issues').innerHTML=d.issues.length?d.issues.map(x=>`<div class="compactrow"><strong>${esc(x.status)}</strong><span>${esc(x.title)}</span></div>`).join(''):'<p class="muted">Keine offenen oder fehlerhaften Queue-Einträge.</p>'}catch(e){$('issues').textContent='Queue nicht lesbar: '+e.message}}
 async function loadLog(){try{const lines=(await api('logs')).lines;$('log').textContent=lines.join('\n')||'Noch keine Vorgänge.';const important=lines.filter(x=>/FEHLER|ERROR|fehlgeschlagen|FERTIG|KOPIERT|BEREIT|OFFEN|PRUEFUNG/.test(x));$('activitysummary').textContent=important.length+' relevante Ereignisse · '+lines.filter(x=>/FEHLER|ERROR|fehlgeschlagen/.test(x)).length+' Hinweise/Fehler';$('activityrows').innerHTML=important.slice(-12).reverse().map(x=>`<div class="logrow ${/FEHLER|ERROR|fehlgeschlagen/.test(x)?'bad':'good'}">${esc(x)}</div>`).join('')||'<p class="muted">Noch keine Übertragungen oder Konflikte.</p>'}catch(e){notice(e.message)}}
 $('reloadusers').addEventListener('click',loadUsers);$('saveusers').addEventListener('click',saveUsers);$('savesettings').addEventListener('click',saveSettings);$('testconnection').addEventListener('click',testConnection);$('first-save').addEventListener('click',firstSave);$('runall').addEventListener('click',()=>{if(jobBusy){notice('Eine Synchronisierung läuft bereits.');return}act('run',{}).then(pollJob)});
@@ -564,7 +639,7 @@ async function checkServices(){try{const d=await api('config');const mapped=(d.a
 function stateView(d){const dot=$('mainlight'),title=$('maintitle'),sub=$('mainsub');let status='neutral';if(d.running){status='warn';title.textContent='Synchronisierung läuft';sub.textContent=(d.phase||'Verarbeitung')+(d.detail?' · '+d.detail:'')}else if(d.last_warning){status='bad';title.textContent='Letzter Lauf mit Hinweisen';sub.textContent=d.last_warning.replace(/^.*?(WARTET|ERROR) /,'').slice(0,240)}else if(!serviceOk){status='warn';title.textContent='Einrichtung prüfen';sub.textContent='Verbindung oder Nutzerzuordnung ist noch nicht vollständig.'}else{status='ok';title.textContent='Bereit';sub.textContent=d.auto_sync?'Automatische Prüfung ist aktiviert.':'Keine Übertragung aktiv. Manuelle Prüfung möglich.'}dot.className='dot '+status}
 let jobBusy=false;
 async function pollJob(){try{const d=await api('status');const busy=!!d.running;jobBusy=busy;stateView(d);$('jobstatus').hidden=!busy;$('jobtitle').textContent=busy?'Synchronisierung läuft':d.phase||'Bereit';$('jobdetail').textContent=d.phase+' · '+(d.detail||'');$('jobsteps').innerHTML=(d.steps||[]).map(x=>`<div class="compactrow"><span>${esc(x.time)} · ${esc(x.phase)}</span><small>${esc(x.detail)}</small></div>`).join('');document.querySelectorAll('#runall,#saveusers,#savesettings,#first-save').forEach(el=>{el.disabled=busy});if(busy){$('notice').textContent=''}else if(lastBusy){$('notice').textContent='';if(document.querySelector('#activity.active')){loadLog();loadIssues()}}lastBusy=busy}catch(e){$('maintitle').textContent='Status nicht erreichbar';$('mainsub').textContent=e.message}}
-let lastBusy=false;loadSettings();loadUsers();pollJob();checkServices();setInterval(pollJob,1500);setInterval(checkServices,30000);setInterval(()=>{if(document.querySelector('#playlists.active'))loadPlaylists();if(document.querySelector('#activity.active')){loadLog();loadIssues()}},12000);$('stateaction').addEventListener('click',()=>tab('activity'));
+let lastBusy=false;loadSettings();loadUsers();pollJob();checkServices();setInterval(pollJob,1500);setInterval(checkServices,30000);setInterval(()=>{if(!document.hidden&&document.querySelector('#playlists.active'))loadPlaylists()},4000);setInterval(()=>{if(!document.hidden&&document.querySelector('#activity.active')){loadLog();loadIssues()}},12000);$('stateaction').addEventListener('click',()=>tab('activity'));
 </script></body></html>'''
 STATE = {'running': False, 'last': '', 'thread': None, 'phase': 'Bereit', 'detail': '', 'steps': [], 'origin': '', 'warning': ''}
 STATE_LOCK = threading.Lock()
@@ -964,14 +1039,14 @@ def main():
 if __name__ == '__main__':
     main()
 __VAULTUNE_V2_SOURCE__
-EXPECTED=95f1be76e8fe73f4ed1a3d7e64d2a9eb4ce2907475c5d519970ee368372586bd
+EXPECTED=898f1972a6fb28a37a7417b80719980d44f4d6c611d09fcec1b8c509e92a46b4
 ACTUAL=$(sha256sum "$TMP" | cut -d ' ' -f 1)
 if [ "$ACTUAL" != "$EXPECTED" ]; then echo 'Integritaetsfehler; V1 unveraendert' >&2; exit 1; fi
 python3 -m py_compile "$TMP"
 python3 - "$TMP" <<'PYTEST'
 import runpy,sys
 app=runpy.run_path(sys.argv[1])
-assert callable(app['process']) and 'BRIDGE V2' in app['PAGE']
+assert callable(app['process']) and 'Vaultune Bridge' in app['PAGE']
 PYTEST
 if [ ! -f "$TARGET/vaultune.py" ]; then echo 'V1 fehlt, sichere Migration nicht moeglich' >&2; exit 1; fi
 if ! grep -q 'Vaultune Bridge' "$TARGET/vaultune.py"; then echo 'Unbekannte bestehende Anwendung' >&2; exit 1; fi
