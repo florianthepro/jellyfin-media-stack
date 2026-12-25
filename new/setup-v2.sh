@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#rm setup.sh && nano setup.sh && chmod +x setup.sh && setup.sh && sleep 5 && clear && sudo bash ./setup.sh
+#clear && rm setup.sh && nano setup.sh && chmod +x setup.sh && sleep 5 && clear && sudo bash ./setup.sh
 # Vaultune Bridge - Debian mit Docker und systemd
 # Datei als setup.sh speichern (z.B. nano setup.sh), dann:
 # chmod +x setup.sh
