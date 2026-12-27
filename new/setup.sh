@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+#clear && rm setup.sh && nano setup.sh && chmod +x setup.sh && sleep 5 && clear && sudo bash ./setup.sh
 # Vaultune Bridge - Debian mit Docker und systemd
 # Datei als setup.sh speichern (z.B. nano setup.sh), dann:
 # chmod +x setup.sh
@@ -28,8 +29,9 @@ TARGET=/opt/jfms/vaultune
 UNIT=/etc/systemd/system/vaultune-bridge.service
 if [ -f "$UNIT" ] && ! grep -q '^Description=Vaultune Bridge' "$UNIT"; then echo "Fremder Dienst, Abbruch" >&2; exit 1; fi
 install -d -m 700 "$TARGET"
-TMP="$TARGET/.vaultune.py.new"
-cat > "$TMP" <<'__VAULTUNE_PYTHON_SOURCE_87a2e6__'
+TMP=$(mktemp "$TARGET/.vaultune-v2.XXXXXXXX.py")
+trap 'rm -f "$TMP"' EXIT
+cat > "$TMP" <<'__VAULTUNE_V2_SOURCE__'
 #!/usr/bin/env python3
 """Vaultune Bridge: conservative Downtify-to-Jellyfin playlist mover, Python stdlib only."""
 import argparse
@@ -338,9 +340,6 @@ def check_ready(cfg, token, pl, source_dir=None):
 def transfer_verified(src, dest, size, mtime_ns, digest):
     if dest.exists():
         raise RuntimeError(f'Zieldatei existiert bereits: {dest}')
-    if src.stat().st_dev == dest.parent.stat().st_dev:
-        os.rename(src, dest)
-        return
     temp = dest.with_name('.vaultune-' + secrets.token_hex(12) + '.part')
     try:
         with src.open('rb') as reader, temp.open('xb') as writer:
@@ -368,151 +367,105 @@ def transfer_verified(src, dest, size, mtime_ns, digest):
 
 def process(cfg, conn, account, token, pl, shared):
     dt_user = safe(account['downtify_user'])
-    if not account.get('enabled') or not account.get('jellyfin_user'):
-        raise RuntimeError('Nutzer nicht vollstaendig zugeordnet, bleibt inaktiv')
     jf_name = safe(account['jellyfin_user'])
     name = safe(pl['name'])
     files = pl.get('files') or []
-    if not isinstance(files, list) or not files:
-        raise RuntimeError('Noch keine heruntergeladenen Titel in der Playlist vorhanden')
-    if pl.get('count') != len(files):
-        raise RuntimeError('Downtify-Playlistliste wird noch aufgebaut')
-    queue = request(cfg['downtify_url'], '/api/queue', token)
-    if not isinstance(queue, list):
-        raise RuntimeError('Downtify-Queue ist nicht lesbar')
-    queue_active = any(isinstance(job, dict) and str(job.get('status', '')).lower() in ('queued', 'downloading', 'pending', 'running', 'processing') for job in queue)
-    source_root = Path(cfg['downloads_dir']).resolve()
-    sources = []
-    waiting = []
-    for f in dict.fromkeys(files):
-        try:
-            rel = relative(f)
-            if rel.suffix.lower() not in AUDIO or shared.get(f, 0) > 1:
-                waiting.append(str(f) + ' (gemeinsam genutzt oder kein Audio)')
-                continue
-            prior = conn.execute('SELECT destination, digest FROM moved WHERE account=? AND playlist=? AND source=?',
-                                 (dt_user, name, str(rel))).fetchone()
-            if prior:
-                dest = Path(prior[0])
-                if not dest.is_file() or sha256(dest) != prior[1]:
-                    waiting.append(str(rel) + ' (verschobene Datei nicht mehr intakt)')
-                    continue
-                sources.append((str(rel), source_root / rel, 0, 0, prior[1]))
-                continue
-            if queue_active:
-                waiting.append(str(rel) + ' (Downtify lädt noch; auf Queue warten)')
-                continue
-            src = source_root / rel
-            if src.is_symlink() or not src.is_file() or not src.resolve().is_relative_to(source_root):
-                waiting.append(str(rel) + ' (Datei fehlt)')
-                continue
-            st = src.stat()
-            if st.st_size <= 0 or time.time() - max(st.st_mtime, st.st_ctime) < cfg['settle_seconds']:
-                waiting.append(str(rel) + ' (Download noch nicht stabil)')
-                continue
-            sources.append((str(rel), src, st.st_size, st.st_mtime_ns, sha256(src)))
-        except (ValueError, OSError) as exc:
-            waiting.append(str(f) + ' (' + str(exc) + ')')
-    if waiting:
-        STATE['warning'] = f'{dt_user}/{name}: {len(waiting)} Titel noch offen'
-        LOG.warning('TEILWEISE %s/%s: %d Titel noch offen; %s', dt_user, name, len(waiting), '; '.join(waiting[:5]))
-    if not sources:
-        raise RuntimeError(f'{len(waiting)} Titel noch offen; kein stabiler Titel zur Übertragung')
-    conn.execute('INSERT OR REPLACE INTO manifests VALUES (?, ?, ?)',
-                 (dt_user, name, json.dumps([(rel, str(src), size, mtime, digest) for rel, src, size, mtime, digest in sources])))
-    conn.commit()
-    uid = jellyfin_user(cfg, jf_name)
-    existing_playlist = find_playlist(cfg, uid, name)
-    known_playlist = conn.execute('SELECT jellyfin_id FROM playlist_state WHERE account=? AND playlist=?', (dt_user, name)).fetchone()
-    if existing_playlist and (not known_playlist or known_playlist[0] != existing_playlist):
-        raise RuntimeError('Gleichnamige fremde Playlist vorhanden; kein automatisches Aendern')
+    if not isinstance(files, list):
+        raise RuntimeError('Ungueltige Dateiliste von Downtify')
+    previous = conn.execute('SELECT source FROM moved WHERE account=? AND playlist=?', (dt_user, name)).fetchall()
+    paths = list(dict.fromkeys(str(x) for x in files if isinstance(x, str)))
+    paths.extend(x[0] for x in previous if x[0] not in paths)
+    if not paths:
+        LOG.info('OFFEN %s/%s: noch keine heruntergeladenen Titel', dt_user, name)
+        return
     root = Path(cfg['library_dir']).resolve()
-    user_target = Path(account.get('custom_target') or (root / safe(jf_name))).resolve()
-    if not account.get('custom_target') and (not user_target.is_relative_to(root) or user_target == root):
-        raise RuntimeError('Nutzerziel ausserhalb der Jellyfin-Musikbibliothek')
+    source_root = Path(cfg['downloads_dir']).resolve()
+    user_target = Path(account.get('custom_target') or (root / jf_name)).resolve()
+    if not account.get('custom_target') and (user_target == root or not user_target.is_relative_to(root)):
+        raise RuntimeError('Unsicherer Nutzerzielpfad')
     if account.get('custom_target') and not account.get('custom_container_path'):
         raise RuntimeError('Custom-Ziel ohne Jellyfin-Containerpfad')
     destdir = user_target / name
-    destdir.mkdir(parents=True, exist_ok=True)
     if not destdir.resolve().is_relative_to(user_target):
-        raise RuntimeError('Unsicherer Zielpfad')
-    moved = []
-    for rel, src, size, mtime, digest in sources:
-        row = conn.execute('SELECT destination, digest FROM moved WHERE account=? AND playlist=? AND source=?',
-                           (dt_user, name, rel)).fetchone()
-        if row:
-            dest = Path(row[0])
-            if not dest.is_file() or sha256(dest) != row[1]:
-                raise RuntimeError(f'Bereits verschobene Datei fehlt oder veraendert: {rel}')
-            moved.append(dest)
-            continue
-        dest = destdir / relative(rel)
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        if dest.exists():
-            if sha256(dest) != digest or dest.stat().st_size != size:
-                raise RuntimeError(f'Zieldatei existiert bereits, keine Ueberschreibung: {dest}')
-            if src.stat().st_size != size or src.stat().st_mtime_ns != mtime or sha256(src) != digest:
-                raise RuntimeError(f'Quelle geaendert, vorhandenes Ziel nicht zugeordnet: {rel}')
-            conn.execute('INSERT INTO moved VALUES (?, ?, ?, ?, ?)', (dt_user, name, rel, str(dest), digest))
+        raise RuntimeError('Unsicherer Playlist-Zielpfad')
+    uid = jellyfin_user(cfg, jf_name)
+    ready = []
+    pending = []
+    for f in paths:
+        try:
+            rel = relative(f)
+            if rel.suffix.lower() not in AUDIO:
+                pending.append(f + ': kein Audioformat')
+                continue
+            old = conn.execute('SELECT destination, digest FROM moved WHERE account=? AND playlist=? AND source=?', (dt_user, name, f)).fetchone()
+            dest = Path(old[0]) if old else destdir / rel
+            if not dest.resolve().is_relative_to(user_target):
+                raise RuntimeError('Ziel ausserhalb Nutzerordner')
+            if old and dest.is_file() and sha256(dest) == old[1]:
+                ready.append(dest)
+                continue
+            source = source_root / rel
+            if source.is_symlink() or not source.is_file() or not source.resolve().is_relative_to(source_root):
+                pending.append(f + ': Download fehlt noch')
+                continue
+            st = source.stat()
+            if st.st_size <= 0 or time.time() - max(st.st_mtime, st.st_ctime) < cfg['settle_seconds']:
+                pending.append(f + ': Download noch nicht stabil')
+                continue
+            digest = sha256(source)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            if dest.exists():
+                if not dest.is_file() or dest.stat().st_size != st.st_size or sha256(dest) != digest:
+                    pending.append(f + ': Zielkonflikt, nicht ueberschrieben')
+                    continue
+            else:
+                transfer_verified(source, dest, st.st_size, st.st_mtime_ns, digest)
+            conn.execute('INSERT OR REPLACE INTO moved VALUES (?, ?, ?, ?, ?)', (dt_user, name, f, str(dest), digest))
             conn.commit()
-            src.unlink()
-            moved.append(dest)
-            continue
-        if src.stat().st_size != size or src.stat().st_mtime_ns != mtime or sha256(src) != digest:
-            raise RuntimeError(f'Quelle hat sich geaendert: {rel}')
-        transfer_verified(src, dest, size, mtime, digest)
-        conn.execute('INSERT INTO moved VALUES (?, ?, ?, ?, ?)', (dt_user, name, rel, str(dest), digest))
-        conn.commit()
-        if src.exists():
-            if src.stat().st_size != size or src.stat().st_mtime_ns != mtime or sha256(src) != digest:
-                raise RuntimeError(f'Quelle nach Uebertragung veraendert; nicht geloescht: {rel}')
-            src.unlink()
-        moved.append(dest)
-        LOG.info('VERSCHOBEN %s -> %s', src, dest)
-    progress('Jellyfin Bibliotheksscan', 'Bibliothek aktualisieren und auf Indizierung warten')
+            ready.append(dest)
+            LOG.info('KOPIERT %s -> %s', source, dest)
+        except Exception as exc:
+            pending.append(f + ': ' + str(exc))
+            LOG.warning('TITEL OFFEN %s/%s: %s: %s', dt_user, name, f, exc)
+    if pending:
+        LOG.info('OFFEN %s/%s: %d Titel werden spaeter erneut versucht', dt_user, name, len(pending))
+    if not ready:
+        return
+    progress('Jellyfin Bibliotheksscan', f'{jf_name} / {name}')
     jf(cfg, '/Library/Refresh', method='POST')
     container_base = account.get('custom_container_path') if account.get('custom_target') else None
-    if account.get('custom_target') and not container_base:
-        raise RuntimeError('Custom-Ziel braucht auch den Containerpfad in Jellyfin')
-    expected = {str((Path(container_base) / p.relative_to(user_target)) if container_base else (Path(cfg['jellyfin_container_prefix']) / p.relative_to(root))): p for p in moved}
+    expected = [str(Path(container_base) / p.relative_to(user_target) if container_base else Path(cfg['jellyfin_container_prefix']) / p.relative_to(root)) for p in ready]
+    available = {}
     deadline = time.monotonic() + cfg['scan_wait_seconds']
-    ids = None
     while time.monotonic() < deadline:
         available = all_audio(cfg, uid)
-        if all(path in available for path in expected):
-            ids = [available[path] for path in expected]
+        if all(p in available for p in expected):
             break
         time.sleep(5)
+    ids = list(dict.fromkeys(available[p] for p in expected if p in available))
     if not ids:
-        raise RuntimeError('Jellyfin hat noch nicht alle Dateien indexiert; naechster Lauf versucht es erneut')
-    progress('Playlist integrieren', f'{jf_name} / {name}')
+        LOG.info('OFFEN %s/%s: Jellyfin indexiert noch', dt_user, name)
+        return
+    if len(ids) < len(expected):
+        LOG.info('OFFEN %s/%s: %d Titel noch nicht indexiert', dt_user, name, len(expected)-len(ids))
+    progress('Playlist aktualisieren', f'{jf_name} / {name}')
     pid = find_playlist(cfg, uid, name)
-    known_pid = conn.execute('SELECT jellyfin_id FROM playlist_state WHERE account=? AND playlist=?', (dt_user, name)).fetchone()
-    if pid and (not known_pid or known_pid[0] != pid):
-        raise RuntimeError('Gleichnamige fremde Playlist vorhanden; kein automatisches Aendern')
+    known = conn.execute('SELECT jellyfin_id FROM playlist_state WHERE account=? AND playlist=?', (dt_user, name)).fetchone()
+    if known and pid and known[0] != pid:
+        raise RuntimeError('Playlist-ID wurde extern geaendert; keine neue Playlist erstellt')
     if not pid:
-        d = jf(cfg, '/Playlists', method='POST', data={
-            'Name': name, 'UserId': uid, 'IsPublic': False, 'MediaType': 'Audio', 'Ids': ids})
+        d = jf(cfg, '/Playlists', method='POST', data={'Name': name, 'UserId': uid, 'IsPublic': False, 'MediaType': 'Audio', 'Ids': ids})
         pid = d.get('Id') if isinstance(d, dict) else None
         if not pid:
-            raise RuntimeError('Jellyfin-Playlist nicht erstellt')
+            raise RuntimeError('Jellyfin hat keine Playlist-ID zurueckgegeben')
     else:
         existing = playlist_items(cfg, pid, uid)
-        missing = [i for i in ids if i not in existing]
+        missing = [x for x in ids if x not in existing]
         for n in range(0, len(missing), 100):
-            jf(cfg, f'/Playlists/{pid}/Items', method='POST', params={
-                'Ids': ','.join(missing[n:n + 100]), 'UserId': uid})
-    verified = False
-    for _ in range(12):
-        if set(ids).issubset(playlist_items(cfg, pid, uid)):
-            verified = True
-            break
-        time.sleep(2)
-    if not verified:
-        raise RuntimeError('Jellyfin-Playlist-Verifikation fehlgeschlagen')
+            jf(cfg, f'/Playlists/{pid}/Items', method='POST', params={'Ids': ','.join(missing[n:n+100]), 'UserId': uid})
     conn.execute('INSERT OR REPLACE INTO playlist_state VALUES (?, ?, ?)', (dt_user, name, pid))
     conn.commit()
-    LOG.info('%s %s/%s: %d Titel in Jellyfin, %d noch offen', 'TEILWEISE' if waiting else 'FERTIG', jf_name, name, len(ids), len(waiting))
+    LOG.info('FERTIG %s/%s: %d verfuegbare Titel integriert; %d offen', jf_name, name, len(ids), len(pending))
 
 
 def dt_playlists(cfg, token):
@@ -562,8 +515,8 @@ def cycle(cfg, conn, dry=False):
                     progress('Playlist verarbeitet', f"{username} / {pl.get('name', '')}; offene Titel siehe Aktivität")
             except Exception as e:
                 STATE['warning'] = f"{username}/{pl.get('name')}: {e}"
-                LOG.warning('WARTET %s/%s: %s', username, pl.get('name'), e)
-                progress('Wartet / Konflikt', f"{username} / {pl.get('name')}: {e}")
+                LOG.warning('FEHLER %s/%s: %s', username, pl.get('name'), e)
+                progress('Playlist uebersprungen', f"{username} / {pl.get('name')}: {e}")
 
 
 PAGE = r'''<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Vaultune</title><style>
@@ -578,7 +531,11 @@ main{max-width:1160px;padding:24px 18px}.overview{display:grid;grid-template-col
 @media(max-width:460px){.overview{grid-template-columns:1fr 1fr}.statusitem{padding:10px;gap:8px}.panel{padding:15px}header{padding:16px}.versionlabel{display:none}}
 
 .overview{display:none}.mainstate{display:flex;align-items:center;gap:13px;padding:17px 19px;margin-bottom:18px;background:#142136;border:1px solid #293d51;border-radius:11px}.mainstate .statecopy{flex:1;min-width:0}.mainstate strong{display:block;font-size:14px}.mainstate small{display:block;color:#91a8bf;font-size:12px;margin-top:4px;overflow-wrap:anywhere}.mainstate button{background:transparent;border:1px solid #344b60;color:#c4d6e5}.workspace{grid-template-columns:174px minmax(0,1fr);gap:16px}.panel{padding:22px}nav#tabs{padding:5px}nav#tabs button{padding:10px 12px}#notice:empty{display:none!important}.userlist .entry{grid-template-columns:minmax(90px,1fr) minmax(170px,2fr) auto;gap:8px 12px!important}.statusbar{margin-top:8px}@media(max-width:850px){.workspace{grid-template-columns:1fr}.mainstate{padding:13px}}
-</style></head><body><header><div class="brand"><div class="brandmark">V</div><div><h1>Vaultune</h1><p>Musikverwaltung · Downtify und Jellyfin</p></div></div><span class="versionlabel">BRIDGE</span></header><main><div id="notice" role="status" aria-live="polite"></div><div id="mainstate" class="mainstate"><span id="mainlight" class="dot neutral"></span><div class="statecopy"><strong id="maintitle">Status wird geladen</strong><small id="mainsub">Verbindungen und letzte Synchronisierung werden geprüft.</small></div><button id="stateaction" type="button">Details</button></div><div id="jobstatus" class="panel" hidden><div class="sectionhead"><div><h2 id="jobtitle">Synchronisierung läuft</h2><p id="jobdetail" class="muted"></p></div><span class="badge">Bitte warten</span></div><div id="jobsteps" class="stack"></div></div>
+
+@media(max-width:850px){nav#tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible;white-space:normal;gap:6px}nav#tabs button{width:100%;text-align:center;font-size:13px;min-height:43px}.workspace{gap:14px}.mainstate{align-items:flex-start}.sectionhead{align-items:flex-start;flex-wrap:wrap}.panel{padding:16px}.userlist .entry{grid-template-columns:1fr!important}.userlist .entry>.fields{min-width:0;width:100%}.compactrow{gap:6px}}
+@media(max-width:380px){header .brandmark{display:none}.mainstate{flex-wrap:wrap}.mainstate button{margin-left:auto}}
+#activityrows .logrow{line-height:1.45}#issues .compactrow{overflow-wrap:anywhere}
+</style></head><body><header><div class="brand"><div class="brandmark">V</div><div><h1>Vaultune</h1><p>Musikverwaltung · Downtify und Jellyfin</p></div></div><span class="versionlabel">BRIDGE V2</span></header><main><div id="notice" role="status" aria-live="polite"></div><div id="mainstate" class="mainstate"><span id="mainlight" class="dot neutral"></span><div class="statecopy"><strong id="maintitle">Status wird geladen</strong><small id="mainsub">Verbindungen und letzte Synchronisierung werden geprüft.</small></div><button id="stateaction" type="button">Details</button></div><div id="jobstatus" class="panel" hidden><div class="sectionhead"><div><h2 id="jobtitle">Synchronisierung läuft</h2><p id="jobdetail" class="muted"></p></div><span class="badge">Bitte warten</span></div><div id="jobsteps" class="stack"></div></div>
 <div id="wizard" class="panel" hidden><h2>Einmalige Einrichtung</h2><p class="muted">Verbinde Jellyfin und Downtify. Die Downtify-Nutzer werden aus den Unterordnern des Downloadverzeichnisses gelesen.</p><div class="fields"><label>Jellyfin-Adresse<input id="first-url" value="http://127.0.0.1:8096"></label><label>Jellyfin API-Key<input id="first-key" type="password" autocomplete="off"></label><label>Downtify-Adresse<input id="first-dt-url" value="http://127.0.0.1:8000"></label><label>Downtify Admin-Benutzer<input id="first-dt-admin" autocomplete="username"></label><label>Downtify Admin-Passwort<input id="first-dt-pass" type="password" autocomplete="new-password"></label><label>Jellyfin-Musik-Stammverzeichnis (Debian)<input id="first-root" placeholder="/mnt/media/vaultune/music"></label></div><button id="first-save" class="primary">Verbindungen prüfen</button></div>
 <div class="workspace"><nav id="tabs" aria-label="Bereiche"><button data-tab="users" class="active">Nutzerverwaltung</button><button data-tab="playlists">Playlists</button><button data-tab="queue">Übertragungen</button><button data-tab="settings">Einstellungen</button><button data-tab="activity">Aktivität</button></nav>
 <section id="users" class="active"><div class="panel"><div class="sectionhead"><div><h2>Nutzer</h2><p class="muted">Downtify-Ordner einem Jellyfin-Konto zuordnen. Nur aktivierte Zuordnungen werden verarbeitet.</p></div><span id="usercount" class="badge"></span></div><div id="userrows" class="userlist"></div><div class="row actionbar"><button id="reloadusers">Ordner aktualisieren</button><button id="saveusers" class="primary">Änderungen speichern</button></div></div></section>
@@ -602,13 +559,13 @@ async function saveUsers(){mappings=mappings.filter(a=>dtUsers.includes(a.downti
 async function loadPlaylists(){try{const [dt,jf]=await Promise.all([api('playlists'),api('jf-playlists')]);jfPlaylists=jf.playlists;$('playlistrows').innerHTML=dt.playlists.length?dt.playlists.map(p=>`<div class="entry"><strong>${esc(p.name)}</strong> <span class="muted">${esc(p.owner)} · ${Number(p.count||0)} Titel</span></div>`).join(''):'Keine Downtify-Playlists';$('jfplaylistrows').innerHTML=jfPlaylists.length?jfPlaylists.map(p=>`<div class="entry row"><div style="flex:1"><strong>${esc(p.name)}</strong><div class="muted">${esc(p.user)}</div></div><button data-id="${esc(p.id)}" data-op="rename">Umbenennen</button><button data-id="${esc(p.id)}" data-op="privacy">Öffentlich/Privat</button><button data-id="${esc(p.id)}" data-op="merge">Zusammenführen</button></div>`).join(''):'Keine Jellyfin-Playlists';$('jfplaylistrows').querySelectorAll('button').forEach(b=>b.addEventListener('click',async()=>{const id=b.dataset.id,op=b.dataset.op;let data={id,operation:op};if(op==='rename'){data.name=prompt('Neuer Playlistname:');if(!data.name)return}if(op==='privacy'){data.public=confirm('OK = Öffentlich, Abbrechen = Privat');if(!confirm('Sichtbarkeit wirklich ändern?'))return}if(op==='merge'){const other=prompt('Quell-Playlist-ID: '+jfPlaylists.filter(x=>x.id!==id).map(x=>x.name+'='+x.id).join(', '));if(!other)return;data.source=other;if(!confirm('Titel in Zielplaylist übernehmen? Quelle bleibt bestehen.'))return}if(await act('playlist-manage',data))loadPlaylists()}))}catch(e){$('playlistrows').textContent='Playlists nicht verfügbar: '+e.message}}
 async function loadPreview(){try{const d=await api('queue-preview');$('preview').innerHTML=d.items.length?d.items.map(x=>`<div class="compactrow"><div><strong>${esc(x.user)} · ${esc(x.name||'Keine Playlist')}</strong><small>${esc(x.count)} Dateien · ${esc(x.target)}</small></div><span class="badge">${esc(x.status)}</span></div>`).join(''):'<p class="muted">Keine geplanten Übertragungen. Aktive Nutzer zuordnen oder Downtify-Playlists prüfen.</p>'}catch(e){$('preview').textContent='Vorschau nicht verfügbar: '+e.message}}
 async function loadIssues(){try{const d=await api('queue-issues');$('issues').innerHTML=d.issues.length?d.issues.map(x=>`<div class="compactrow"><strong>${esc(x.status)}</strong><span>${esc(x.title)}</span></div>`).join(''):'<p class="muted">Keine offenen oder fehlerhaften Queue-Einträge.</p>'}catch(e){$('issues').textContent='Queue nicht lesbar: '+e.message}}
-async function loadLog(){try{const lines=(await api('logs')).lines;$('log').textContent=lines.join('\n')||'Noch keine Vorgänge.';const important=lines.filter(x=>/WARTET|ERROR|fehlgeschlagen|FERTIG|VERSCHOBEN|BEREIT|TEILWEISE|PRUEFUNG/.test(x));$('activitysummary').textContent=important.length+' relevante Ereignisse · '+lines.filter(x=>/WARTET|ERROR|fehlgeschlagen/.test(x)).length+' Hinweise/Fehler';$('activityrows').innerHTML=important.slice(-12).reverse().map(x=>`<div class="logrow ${/WARTET|ERROR|fehlgeschlagen/.test(x)?'bad':'good'}">${esc(x)}</div>`).join('')||'<p class="muted">Noch keine Übertragungen oder Konflikte.</p>'}catch(e){notice(e.message)}}
-$('refreshpreview').addEventListener('click',loadPreview);$('reloadusers').addEventListener('click',loadUsers);$('saveusers').addEventListener('click',saveUsers);$('savesettings').addEventListener('click',saveSettings);$('testconnection').addEventListener('click',testConnection);$('first-save').addEventListener('click',firstSave);$('refreshpls').addEventListener('click',loadPlaylists);$('runall').addEventListener('click',()=>{if(confirm('Synchronisierung starten?')){act('run',{}).then(pollJob)}});$('refreshlog').addEventListener('click',loadLog);
+async function loadLog(){try{const lines=(await api('logs')).lines;$('log').textContent=lines.join('\n')||'Noch keine Vorgänge.';const important=lines.filter(x=>/FEHLER|ERROR|fehlgeschlagen|FERTIG|KOPIERT|BEREIT|OFFEN|PRUEFUNG/.test(x));$('activitysummary').textContent=important.length+' relevante Ereignisse · '+lines.filter(x=>/FEHLER|ERROR|fehlgeschlagen/.test(x)).length+' Hinweise/Fehler';$('activityrows').innerHTML=important.slice(-12).reverse().map(x=>`<div class="logrow ${/FEHLER|ERROR|fehlgeschlagen/.test(x)?'bad':'good'}">${esc(x)}</div>`).join('')||'<p class="muted">Noch keine Übertragungen oder Konflikte.</p>'}catch(e){notice(e.message)}}
+$('refreshpreview').addEventListener('click',loadPreview);$('reloadusers').addEventListener('click',loadUsers);$('saveusers').addEventListener('click',saveUsers);$('savesettings').addEventListener('click',saveSettings);$('testconnection').addEventListener('click',testConnection);$('first-save').addEventListener('click',firstSave);$('refreshpls').addEventListener('click',loadPlaylists);$('runall').addEventListener('click',()=>{if(jobBusy){notice('Eine Synchronisierung läuft bereits.');return}if(confirm('Synchronisierung starten?')){act('run',{}).then(pollJob)}});$('refreshlog').addEventListener('click',loadLog);
 let serviceOk=false;
 async function checkServices(){try{const d=await api('config');const mapped=(d.accounts||[]).filter(a=>a.enabled&&a.jellyfin_user).length;if(!d.jellyfin_api_key||!d.downtify_admin||!d.downtify_password){serviceOk=false;return}const result=await Promise.allSettled([api('users'),api('playlists')]);serviceOk=result.every(x=>x.status==='fulfilled')&&mapped>0}catch(e){serviceOk=false}}
-function stateView(d){const dot=$('mainlight'),title=$('maintitle'),sub=$('mainsub');let status='neutral';if(d.running){status='warn';title.textContent='Synchronisierung läuft';sub.textContent=(d.phase||'Verarbeitung')+(d.detail?' · '+d.detail:'')}else if(d.last_warning){status='bad';title.textContent='Übertragung wartet auf Klärung';sub.textContent=d.last_warning.replace(/^.*?(WARTET|ERROR) /,'').slice(0,240)}else if(!serviceOk){status='warn';title.textContent='Einrichtung prüfen';sub.textContent='Verbindung oder Nutzerzuordnung ist noch nicht vollständig.'}else{status='ok';title.textContent='Bereit';sub.textContent=d.auto_sync?'Automatische Prüfung ist aktiviert.':'Keine Übertragung aktiv. Manuelle Prüfung möglich.'}dot.className='dot '+status}
+function stateView(d){const dot=$('mainlight'),title=$('maintitle'),sub=$('mainsub');let status='neutral';if(d.running){status='warn';title.textContent='Synchronisierung läuft';sub.textContent=(d.phase||'Verarbeitung')+(d.detail?' · '+d.detail:'')}else if(d.last_warning){status='bad';title.textContent='Einzelne Übertragung benötigt Aufmerksamkeit';sub.textContent=d.last_warning.replace(/^.*?(WARTET|ERROR) /,'').slice(0,240)}else if(!serviceOk){status='warn';title.textContent='Einrichtung prüfen';sub.textContent='Verbindung oder Nutzerzuordnung ist noch nicht vollständig.'}else{status='ok';title.textContent='Bereit';sub.textContent=d.auto_sync?'Automatische Prüfung ist aktiviert.':'Keine Übertragung aktiv. Manuelle Prüfung möglich.'}dot.className='dot '+status}
 let jobBusy=false;
-async function pollJob(){try{const d=await api('status');const busy=!!d.running;jobBusy=busy;stateView(d);$('jobstatus').hidden=!busy;$('jobtitle').textContent=busy?'Synchronisierung läuft':d.phase||'Bereit';$('jobdetail').textContent=d.phase+' · '+(d.detail||'');$('jobsteps').innerHTML=(d.steps||[]).map(x=>`<div class="compactrow"><span>${esc(x.time)} · ${esc(x.phase)}</span><small>${esc(x.detail)}</small></div>`).join('');document.querySelectorAll('button,input,select').forEach(el=>{if(el.closest('#jobstatus'))return;el.disabled=busy});if(busy){$('notice').textContent=''}else if(lastBusy){$('notice').textContent='';if(document.querySelector('#queue.active'))loadPreview();if(document.querySelector('#activity.active')){loadLog();loadIssues()}}lastBusy=busy}catch(e){$('maintitle').textContent='Status nicht erreichbar';$('mainsub').textContent=e.message}}
+async function pollJob(){try{const d=await api('status');const busy=!!d.running;jobBusy=busy;stateView(d);$('jobstatus').hidden=!busy;$('jobtitle').textContent=busy?'Synchronisierung läuft':d.phase||'Bereit';$('jobdetail').textContent=d.phase+' · '+(d.detail||'');$('jobsteps').innerHTML=(d.steps||[]).map(x=>`<div class="compactrow"><span>${esc(x.time)} · ${esc(x.phase)}</span><small>${esc(x.detail)}</small></div>`).join('');document.querySelectorAll('#runall,#saveusers,#savesettings,#first-save').forEach(el=>{el.disabled=busy});if(busy){$('notice').textContent=''}else if(lastBusy){$('notice').textContent='';if(document.querySelector('#queue.active'))loadPreview();if(document.querySelector('#activity.active')){loadLog();loadIssues()}}lastBusy=busy}catch(e){$('maintitle').textContent='Status nicht erreichbar';$('mainsub').textContent=e.message}}
 let lastBusy=false;loadSettings();loadUsers();pollJob();checkServices();setInterval(pollJob,1500);setInterval(checkServices,30000);$('stateaction').addEventListener('click',()=>tab('activity'));
 </script></body></html>
 '''
@@ -759,7 +716,7 @@ def start_playlist_worker(username, name):
 def scheduler():
     while True:
         cfg = read_config()
-        if cfg.get('auto_sync') and cfg.get('interval_seconds', 0) > 0:
+        if cfg.get('auto_sync') and cfg.get('interval_seconds', 0) > 0 and not STATE['running']:
             start_worker(False)
         time.sleep(30 if not cfg.get('interval_seconds') else max(60, min(86400, int(cfg['interval_seconds']))))
 
@@ -1010,43 +967,36 @@ def main():
 
 if __name__ == '__main__':
     main()
-__VAULTUNE_PYTHON_SOURCE_87a2e6__
-EXPECTED=73ed35f75e4b4264582329e1170094f230bc08e1708ac4197861047931bf5cf7
+__VAULTUNE_V2_SOURCE__
+EXPECTED=7f0d379bf806b12e2538d236aa56bd6b9e6d25a0bdd17b2eb6c0de3cd090f579
 ACTUAL=$(sha256sum "$TMP" | cut -d ' ' -f 1)
-if [ "$ACTUAL" != "$EXPECTED" ]; then echo "Datei beschaedigt: SHA256 ungleich. Bestehender Dienst bleibt erhalten." >&2; rm -f "$TMP"; exit 1; fi
+if [ "$ACTUAL" != "$EXPECTED" ]; then echo 'Integritaetsfehler; V1 unveraendert' >&2; exit 1; fi
 python3 -m py_compile "$TMP"
-chmod 700 "$TMP"
-mv -f "$TMP" "$TARGET/vaultune.py"
-python3 - <<'PYCODE'
-import pathlib,json,secrets,hashlib
-base=pathlib.Path('/opt/jfms/vaultune')
-auth=base/'admin-auth.json'
-if not auth.exists():
-    password=secrets.token_urlsafe(24)
-    salt=secrets.token_bytes(16)
-    digest=hashlib.pbkdf2_hmac('sha256',password.encode(),salt,300000)
-    auth.write_text(json.dumps({'salt':salt.hex(),'hash':digest.hex()}))
-    auth.chmod(0o600)
-    print('NEUER GUI-LOGIN: admin / '+password)
-else:
-    pass
-PYCODE
-python3 - <<'PYMOUNTS'
-import runpy,pathlib
-app=runpy.run_path('/opt/jfms/vaultune/vaultune.py')
-found=app['apply_detected_mounts']()
-cfg=app['read_config']()
-source=cfg.get('downloads_dir','')
-if not source or not pathlib.Path(source).is_dir():
-    raise SystemExit('Abbruch: Downtify-Downloadordner nicht gefunden. Docker-Bind-Mount /downloads pruefen.')
-print('  OK: Downtify-Downloads:',source)
-if 'library_dir' not in found:
-    print('  Hinweis: Jellyfin-Zielmount nicht erkannt; Zielpfad in GUI kontrollieren.')
-else:
-    print('  OK: Jellyfin-Ziel:',cfg['library_dir'])
-PYMOUNTS
-python3 "$TARGET/vaultune.py" --install-service > /dev/null
-systemctl restart vaultune-bridge.service
-systemctl is-active --quiet vaultune-bridge.service
-systemctl show -p ExecStart vaultune-bridge.service | grep -Fq '/opt/jfms/vaultune/vaultune.py'
-printf '\nFertig. Web-GUI: http://127.0.0.1:8099\n'
+python3 - "$TMP" <<'PYTEST'
+import runpy,sys
+app=runpy.run_path(sys.argv[1])
+assert callable(app['process']) and 'BRIDGE V2' in app['PAGE']
+PYTEST
+if [ ! -f "$TARGET/vaultune.py" ]; then echo 'V1 fehlt, sichere Migration nicht moeglich' >&2; exit 1; fi
+if ! grep -q 'Vaultune Bridge' "$TARGET/vaultune.py"; then echo 'Unbekannte bestehende Anwendung' >&2; exit 1; fi
+BACKUP="$TARGET/backup-v1-$(date +%Y%m%d-%H%M%S)"
+install -d -m 700 "$BACKUP"
+for f in vaultune.py config.json admin-auth.json; do
+  if [ -f "$TARGET/$f" ]; then cp -p "$TARGET/$f" "$BACKUP/$f"; fi
+done
+if [ -f "$TARGET/state.sqlite" ]; then
+  python3 - "$TARGET/state.sqlite" "$BACKUP/state.sqlite" <<'PYDB'
+import sqlite3,sys
+source=sqlite3.connect(sys.argv[1]); dest=sqlite3.connect(sys.argv[2]); source.backup(dest); dest.close(); source.close()
+PYDB
+fi
+systemctl stop vaultune-bridge.service
+install -m 700 "$TMP" "$TARGET/vaultune.py"
+if ! systemctl start vaultune-bridge.service || ! systemctl is-active --quiet vaultune-bridge.service; then
+  echo 'V2-Start fehlgeschlagen; V1 wird wiederhergestellt' >&2
+  systemctl stop vaultune-bridge.service || true
+  cp -p "$BACKUP/vaultune.py" "$TARGET/vaultune.py"
+  systemctl start vaultune-bridge.service || true
+  exit 1
+fi
+printf '\nVaultune Bridge V2 gestartet. GUI: http://127.0.0.1:8099\nBackup: %s\n' "$BACKUP"
