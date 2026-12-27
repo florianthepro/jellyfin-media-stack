@@ -982,25 +982,60 @@ button:disabled{opacity:.42}input,select{background:#10141c!important;color:#f3f
 }
 @media(max-width:350px){nav#tabs button{font-size:9px!important;letter-spacing:-.035em}}
 
-/* Vaultune mobile navigation and progressive disclosure */
-#open-settings{min-width:44px;min-height:44px;border:0!important;background:transparent!important;font-size:23px!important;color:#b7c5d4!important;padding:4px!important}
-.settings-link{width:100%;display:flex;justify-content:space-between;align-items:center;text-align:left;min-height:52px;margin:10px 0 14px;background:#202936!important;border-color:#303d4c!important;font-weight:600}
+/* Mobile-first presentation, no features removed */
+:root{font-size:16px!important}body{font-size:16px!important;line-height:1.48!important;-webkit-text-size-adjust:100%}
+header{padding:14px 18px!important}.brand h1{font-size:23px!important}
+#open-settings{min-width:44px;min-height:44px;border:0!important;background:transparent!important;font-size:24px!important;color:#c3d0de!important;padding:3px!important}
+.panel,.mainstate,.inventory-card,.library-tools{border-radius:18px!important;padding:19px!important;margin-bottom:14px!important}
+.panel h2{font-size:22px!important;line-height:1.2!important;margin-bottom:12px!important}
+.panel h3{font-size:17px!important}.panel p,.runbox p,.muted,.statecopy small,.entry small{font-size:14px!important;line-height:1.5!important}
+button{font-size:15px!important;min-height:44px!important;padding:10px 14px!important}input,select{font-size:16px!important;min-height:48px!important}
+.mainstate strong{font-size:18px!important}.mainstate .statecopy small{display:block!important;-webkit-line-clamp:unset!important;max-height:none!important}
+.syncrow strong,.entry strong{font-size:15px!important}.syncrow small{font-size:13px!important}.badge{font-size:13px!important}
+.logrow{font-size:14px!important;line-height:1.5!important;padding:14px!important;margin:8px 0!important}
+#activityrows{max-height:none!important;overflow:visible!important}#log{font-size:12px!important}
+.settings-link{width:100%;display:flex;justify-content:space-between;align-items:center;text-align:left;background:#202936!important;border-color:#303d4c!important}
 #settings>.panel>details{border-top:1px solid #303848;padding-top:12px}
-#settings>.panel>details>summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:#aebdca;font-weight:600}
-#users .sectionhead button,#settings .sectionhead button{min-height:40px}
-nav#tabs button{font-weight:600}
-@media(max-width:720px){
- body{padding-bottom:calc(70px + env(safe-area-inset-bottom))!important}
- main{padding:12px 12px calc(76px + env(safe-area-inset-bottom))!important}
- nav#tabs{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important;padding:7px 10px calc(7px + env(safe-area-inset-bottom))!important;border-radius:16px 16px 0 0!important}
- nav#tabs button{font-size:13px!important;min-height:49px!important;letter-spacing:0!important;white-space:nowrap!important;padding:9px 5px!important}
- #open-settings{display:block!important}
- .panel{padding:15px!important;margin-bottom:12px!important}
- .sectionhead{align-items:center}
- .mainstate{padding:14px!important}
- .library-tools{margin:10px 0!important}
+#settings>.panel>details>summary{min-height:48px;display:flex;align-items:center;cursor:pointer;color:#aebdca;font-weight:600}
+#users .sectionhead button,#settings .sectionhead button{min-height:42px!important}
+@media(max-width:720px){body{padding-bottom:calc(72px + env(safe-area-inset-bottom))!important}main{padding:14px 12px calc(86px + env(safe-area-inset-bottom))!important}
+nav#tabs{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important;padding:8px 10px calc(8px + env(safe-area-inset-bottom))!important;border-radius:18px 18px 0 0!important}
+nav#tabs button{font-size:14px!important;min-height:50px!important;white-space:nowrap!important;letter-spacing:0!important;padding:9px 3px!important}
+.panel,.mainstate,.inventory-card,.library-tools{padding:16px!important;margin-bottom:12px!important}.panel h2{font-size:21px!important}
+#stateaction{font-size:14px!important;min-height:42px!important}.preview-actions{min-width:104px!important;max-width:116px!important}.preview-actions button{font-size:13px!important;min-height:42px!important;white-space:normal!important}
+#jobsteps,#previewrows,#syncresults{max-height:none!important;overflow:visible!important}.syncrow{padding:14px 0!important;align-items:flex-start!important}
+#activityrows,#issues,#playlistrows,#jfplaylistrows{max-height:none!important;overflow:visible!important}
+.sectionhead button{font-size:14px!important;min-height:42px!important}.userlist .entry select{font-size:16px!important}
 }
-@media(max-width:350px){nav#tabs button{font-size:12px!important}}
+@media(max-width:350px){nav#tabs button{font-size:13px!important}}
+
+/* Vaultune visual system: quiet iOS-inspired surfaces */
+:root{--v-bg:#0b1018;--v-surface:#141c27;--v-line:#283545;--v-text:#f4f7fa;--v-sub:#a4b3c3;--v-accent:#70d6b8}
+body{background:var(--v-bg)!important;color:var(--v-text)!important;font-size:16px!important;line-height:1.45!important}
+header{background:var(--v-bg)!important;border:0!important;padding:17px 18px!important}.brand h1{font-size:25px!important;font-weight:750!important;letter-spacing:-.8px}.brand small{font-size:13px!important}
+main{max-width:900px!important;padding:12px 14px 110px!important}
+.panel,.inventory-card,.mainstate,.library-tools{background:var(--v-surface)!important;border:1px solid var(--v-line)!important;border-radius:18px!important;box-shadow:none!important;padding:19px!important;margin-bottom:14px!important}
+.panel h2{font-size:23px!important;margin-bottom:12px!important}.panel p,.muted,.statecopy small{font-size:15px!important;line-height:1.45!important;color:var(--v-sub)!important}
+.mainstate{padding:16px!important}.mainstate strong{font-size:18px!important}.mainstate small{display:block!important;max-height:none!important;-webkit-line-clamp:unset!important}
+button{font-size:15px!important;min-height:44px!important;border-radius:12px!important}button.primary{background:#348b75!important;border-color:#348b75!important}
+input,select{font-size:16px!important;min-height:48px!important;border-radius:12px!important}
+.entry{padding:16px 0!important}.entry strong,.syncrow strong{font-size:16px!important;line-height:1.35!important}.entry .muted,.syncrow small{font-size:14px!important;line-height:1.4!important}
+.badge{font-size:12px!important;white-space:nowrap!important;padding:5px 9px!important;max-width:none!important}.syncrow{padding:15px 0!important;gap:10px!important}
+.inventory{grid-template-columns:1fr!important;gap:12px!important}.inventory-card{padding:17px!important}.inventory-card .entry{font-size:15px!important}
+.preview-actions{min-width:100px!important;max-width:130px!important}.preview-actions button{font-size:13px!important;white-space:normal!important;min-height:40px!important}
+#activityrows,#previewrows,#syncresults,#playlistrows,#jfplaylistrows{max-height:none!important;overflow:visible!important}
+#log{font-size:12px!important}.logrow{font-size:14px!important;line-height:1.45!important;padding:13px!important}
+.settings-link{min-height:55px!important}#open-settings{font-size:24px!important;min-height:44px!important;background:transparent!important;border:0!important}
+#queue .runbox p{display:none}#queue .panel>.syncsummary{margin-top:12px}#queue .panel>h2{margin-bottom:18px}
+#previewrows .syncrow{border-bottom:1px solid var(--v-line)!important}
+#users .userlist .entry{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;gap:10px!important}#users .userlist .entry>.fields{grid-column:1/-1!important}#users .userlist .entry>.advanced{grid-column:1/-1!important}
+@media(max-width:720px){main{padding:9px 12px calc(92px + env(safe-area-inset-bottom))!important}.panel,.inventory-card,.mainstate,.library-tools{padding:16px!important;border-radius:17px!important;margin-bottom:12px!important}
+nav#tabs{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:4px!important;padding:7px 10px calc(7px + env(safe-area-inset-bottom))!important;background:#111923!important;border-radius:17px 17px 0 0!important}
+nav#tabs button{font-size:14px!important;min-height:52px!important;padding:8px 2px!important;white-space:nowrap!important}
+#queue .panel h2{font-size:23px!important}.runbox button{min-height:52px!important}
+#stateaction{font-size:14px!important;min-height:42px!important}.sectionhead button{font-size:14px!important;min-height:42px!important}
+#jobsteps,#previewrows{max-height:none!important;overflow:visible!important}.preview-actions button{min-height:43px!important}
+}
 </style></head><body>
 <header><div class="header-inner"><div class="brand"><h1>Vaultune</h1><small>Downtify → Jellyfin</small></div><button id="open-settings" type="button" aria-label="Einstellungen öffnen" title="Einstellungen">⚙</button></div></header>
 <main><div id="notice" role="status" aria-live="polite"></div>
@@ -1008,28 +1043,28 @@ nav#tabs button{font-weight:600}
 <div id="jobstatus" class="panel" hidden><div class="sectionhead"><div><h2 id="jobtitle">Synchronisierung läuft</h2><p id="jobdetail" class="muted"></p></div></div><div class="job-actions"><button id="pausejob" type="button">Pause</button><button id="stopjob" type="button">Stopp</button></div><div id="jobsteps" class="stack"></div></div>
 <div id="wizard" class="panel" hidden><h2>Ersteinrichtung</h2><p class="muted">Verbinde die beiden Dienste.</p><div class="fields"><label>Jellyfin-Adresse<input id="first-url" value="http://127.0.0.1:8096"></label><label>Jellyfin API-Key<input id="first-key" type="password" autocomplete="off"></label><label>Downtify-Adresse<input id="first-dt-url" value="http://127.0.0.1:8000"></label><label>Downtify Admin<input id="first-dt-admin"></label><label>Downtify Passwort<input id="first-dt-pass" type="password"></label><label>Musikverzeichnis<input id="first-root" placeholder="/mnt/media/vaultune/music"></label></div><button id="first-save" class="primary">Verbinden</button></div>
 <div class="workspace"><nav id="tabs" aria-label="Hauptnavigation"><button class="active" data-tab="queue">Übersicht</button><button data-tab="playlists">Playlists</button><button data-tab="activity">Aktivität</button></nav>
-<section id="users"><div class="panel"><div class="sectionhead"><div><h2>Nutzerzuordnungen</h2></div><button id="back-users" type="button">Zurück</button></div><span id="usercount" class="badge"></span><div id="userrows" class="userlist"></div><div class="actionbar"><button id="reloadusers">Nutzer neu einlesen</button><button id="saveusers" class="primary">Speichern</button></div></div></section>
+<section id="users"><div class="panel"><div class="sectionhead"><h2>Nutzer</h2><button id="back-users" type="button">Zurück</button></div><span id="usercount" class="badge"></span><div id="userrows" class="userlist"></div><div class="actionbar"><button id="reloadusers">Nutzer neu einlesen</button><button id="saveusers" class="primary">Speichern</button></div></div></section>
 <section id="playlists"><div class="panel"><div class="sectionhead"><div><h2>Mediathek</h2><p class="muted">Downtify und Jellyfin</p></div></div><div class="inventory"><div class="inventory-card"><div class="sectionhead"><strong>Downtify</strong><span id="dtcount" class="badge"></span></div><div id="playlistrows" class="stack"></div></div><div class="inventory-card"><div class="sectionhead"><strong>Jellyfin</strong><span id="jfcount" class="badge"></span></div><div id="jfplaylistrows" class="stack"></div></div></div></div></section>
 <details class="library-tools" hidden><summary>Manuelle Verwaltung</summary><section id="manual" class="embedded-manual"><div class="panel"><h2>Manuell</h2><p class="muted">Einzelne Playlists synchronisieren oder verwaltete Daten gezielt bereinigen.</p>
 <label>Downtify-Nutzer<select id="manual-user"><option value="">Nutzer wählen</option></select></label>
 <label>Playlist<select id="manual-playlist"><option value="">Alle verwalteten Playlists</option></select></label>
 <div id="manual-hint" class="muted" role="status"></div>
 <div class="manual-actions"><button id="manual-sync" class="primary">Playlist synchronisieren</button><button id="manual-preview">Bereinigung prüfen</button></div>
-<details class="advanced"><summary>Bereinigung</summary><p class="muted">Downtify-M3U und Originaldownloads bleiben erhalten. Musik wird nicht gelöscht, sondern außerhalb der Jellyfin-Bibliothek gesichert.</p>
+<details class="advanced"><summary>Bereinigung</summary><p class="muted">Downtify-Audiodateien bleiben erhalten; eindeutige M3U-Quellen werden nach geprüfter Archivierung entfernt. Musik wird nicht gelöscht, sondern außerhalb der Jellyfin-Bibliothek gesichert.</p>
 <button id="manual-music">Musik in Quarantäne verschieben</button><button id="manual-jf">Jellyfin-Playlist entfernen</button><p class="muted">Zum endgültigen Löschen der Downtify-Playlist bitte Downtify selbst verwenden. Die API-Löschung wird hier bewusst nicht automatisiert.</p></details>
 </div></section>
 </details>
 <section id="queue" class="active"><div class="panel"><h2>Übertragung</h2><div class="runbox"><p class="muted">Bereite neue Titel vor und behalte offene Downloads im Blick.</p><button id="runall" class="primary">Synchronisierung starten</button></div><div id="syncsummary" class="syncsummary muted" aria-live="polite"></div><div id="syncresults" class="syncresults"></div><div class="preview-head">Nächster Durchgang <span id="previewcount" class="muted"></span></div><div id="previewrows" class="stack"></div></div></section>
 <section id="activity"><div class="panel"><div class="sectionhead"><h2>Probleme & Aktivität</h2><button id="notify-errors" type="button" hidden>Fehlerhinweise</button></div><p class="muted">Letzte Ergebnisse und offene Vorgänge.</p><div id="activitysummary" class="statusbar"></div><div id="activityrows" class="stack"></div><details class="advanced"><summary>Technisches Protokoll</summary><pre id="log"></pre></details><details class="advanced"><summary>Downtify-Queue</summary><div id="issues" class="stack"></div></details></div></section>
-<section id="settings"><div class="panel"><div class="sectionhead"><h2>Einstellungen</h2><button id="back-settings" type="button">Fertig</button></div><button id="open-users" type="button" class="settings-link">Nutzerzuordnungen verwalten <span aria-hidden="true">›</span></button><details class="advanced"><summary>Verbindungen und erweiterte Optionen</summary><div class="fields"><label>Jellyfin URL<input id="jellyfin_url"></label><label>Jellyfin API-Key<input id="jellyfin_api_key" type="password"></label><label>Downtify URL<input id="downtify_url"></label><label>Downtify Admin<input id="downtify_admin"></label><label>Downtify Passwort<input id="downtify_password" type="password"></label><label>Downloads auf Debian<input id="downloads_dir"></label><label>Musikverzeichnis auf Debian<input id="library_dir"></label><label>Pfad im Jellyfin-Container<input id="jellyfin_container_prefix"></label></div><label>Automatisches Intervall in Minuten (0 = aus)<input id="interval_minutes" type="number" min="0" max="1440"></label><label class="scan-option"><input id="wait_for_scan" type="checkbox"> Auf Jellyfin-Bibliotheksscan warten (standardmäßig aus)</label><div class="row"><button id="savesettings" class="primary">Speichern</button><button id="testconnection">Verbindung prüfen</button></div></details></div></section>
+<section id="settings"><div class="panel"><div class="sectionhead"><h2>Einstellungen</h2><button id="back-settings" type="button">Fertig</button></div><button id="logout" type="button" class="settings-link">Abmelden <span aria-hidden="true">↗</span></button><button id="open-users" type="button" class="settings-link">Nutzer verwalten <span aria-hidden="true">›</span></button><details class="advanced"><summary>Verbindungen und erweiterte Optionen</summary><div class="fields"><label>Jellyfin URL<input id="jellyfin_url"></label><label>Jellyfin API-Key<input id="jellyfin_api_key" type="password"></label><label>Downtify URL<input id="downtify_url"></label><label>Downtify Admin<input id="downtify_admin"></label><label>Downtify Passwort<input id="downtify_password" type="password"></label><label>Downloads auf Debian<input id="downloads_dir"></label><label>Musikverzeichnis auf Debian<input id="library_dir"></label><label>Pfad im Jellyfin-Container<input id="jellyfin_container_prefix"></label></div><label>Automatisches Intervall in Minuten (0 = aus)<input id="interval_minutes" type="number" min="0" max="1440"></label><label class="scan-option"><input id="wait_for_scan" type="checkbox"> Auf Jellyfin-Bibliotheksscan warten (standardmäßig aus)</label><div class="row"><button id="savesettings" class="primary">Speichern</button><button id="testconnection">Verbindung prüfen</button></div></details></div></section>
 </div></main><script>
 const csrf='__CSRF__', $=id=>document.getElementById(id);let mappings=[],dtUsers=[],jfUsers=[],jfPlaylists=[];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function notice(s){$('notice').textContent=s}
 async function api(path,body){const r=await fetch('/api/'+path,{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json','X-Vaultune-CSRF':csrf},body:body===undefined?undefined:JSON.stringify(body)});const d=await r.json();if(!r.ok)throw Error(d.error||'HTTP '+r.status);return d}
 async function act(path,body){try{const d=await api(path,body);notice(d.message||'Gespeichert');return true}catch(e){notice('Fehler: '+e.message);return false}}
-function tab(name){document.querySelector('.library-tools').hidden=name!=='playlists';document.querySelectorAll('nav#tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));document.querySelectorAll('section').forEach(s=>s.classList.toggle('active',s.id===name));if(name==='users')loadUsers();if(name==='playlists')loadPlaylists();if(name==='activity'){loadLog();loadIssues()};if(name==='settings')loadSettings();if(name==='queue'){pollJob();loadSyncResults();updateSyncEligibility()}if(name==='manual')loadManual()}
-document.querySelectorAll('nav#tabs button').forEach(b=>b.addEventListener('click',()=>tab(b.dataset.tab)));$('open-settings').addEventListener('click',()=>tab('settings'));$('back-settings').addEventListener('click',()=>tab('queue'));$('open-users').addEventListener('click',()=>tab('users'));$('back-users').addEventListener('click',()=>tab('settings'));
+function tab(name){$('mainstate').hidden=name!=='queue';$('jobstatus').dataset.tab=name;document.querySelector('.library-tools').hidden=name!=='playlists';document.querySelectorAll('nav#tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));document.querySelectorAll('section').forEach(s=>s.classList.toggle('active',s.id===name));if(name==='users')loadUsers();if(name==='playlists')loadPlaylists();if(name==='activity'){loadLog();loadIssues()};if(name==='settings')loadSettings();if(name==='queue'){pollJob();loadSyncResults();updateSyncEligibility()}if(name==='manual')loadManual()}
+document.querySelectorAll('nav#tabs button').forEach(b=>b.addEventListener('click',()=>tab(b.dataset.tab)));$('open-settings').addEventListener('click',()=>tab('settings'));$('logout').addEventListener('click',async()=>{try{await api('logout',{});location.replace('/')}catch(e){notice(e.message)}});$('back-settings').addEventListener('click',()=>tab('queue'));$('open-users').addEventListener('click',()=>tab('users'));$('back-users').addEventListener('click',()=>tab('settings'));
 async function loadSettings(){try{const c=await api('config');$('first-root').value=c.library_dir||'/mnt/media/vaultune/music';for(const key of ['jellyfin_url','jellyfin_api_key','downtify_url','downtify_admin','downtify_password','downloads_dir','library_dir','jellyfin_container_prefix'])$(key).value=c[key]||'';$('interval_minutes').value=Math.round((c.interval_seconds||0)/60);$('wait_for_scan').checked=!!c.wait_for_scan;$('wizard').hidden=!!(c.jellyfin_api_key&&c.downtify_admin&&c.downtify_password);$('tabs').hidden=!$('wizard').hidden?true:false;document.querySelectorAll('main section').forEach(x=>x.hidden=!$('wizard').hidden)}catch(e){notice(e.message)}}
 async function saveSettings(){const d={};for(const key of ['jellyfin_url','jellyfin_api_key','downtify_url','downtify_admin','downtify_password','downloads_dir','library_dir','jellyfin_container_prefix'])d[key]=$(key).value.trim();d.interval_seconds=Math.max(0,Math.min(86400,Number($('interval_minutes').value)*60||0));d.wait_for_scan=$('wait_for_scan').checked;d.auto_sync=d.interval_seconds>0;if(await act('config',d))await loadSettings()}
 async function firstSave(){const d={jellyfin_url:$('first-url').value.trim(),jellyfin_api_key:$('first-key').value.trim(),downtify_url:$('first-dt-url').value.trim(),downtify_admin:$('first-dt-admin').value.trim(),downtify_password:$('first-dt-pass').value,library_dir:$('first-root').value.trim()};try{await api('setup-test',d);await api('config',d);$('wizard').hidden=true;$('tabs').hidden=false;document.querySelectorAll('main section').forEach(x=>x.hidden=false);notice('Beide APIs verbunden. Jetzt Nutzer zuordnen.');tab('users')}catch(e){notice('Einrichtung: '+e.message)}}
@@ -1039,13 +1074,13 @@ async function loadUsers(){try{mappings=(await api('config')).accounts||[];const
 async function saveUsers(){mappings=mappings.filter(a=>dtUsers.includes(a.downtify_user));await act('config',{accounts:mappings})}
 let playlistsLoading=false,lastPlaylistSnapshot='';async function loadPlaylists(){if(playlistsLoading)return;playlistsLoading=true;try{const [dt,jf]=await Promise.all([api('playlists'),api('jf-playlists')]);const snapshot=JSON.stringify([dt.playlists,jf.playlists]);if(snapshot===lastPlaylistSnapshot)return;lastPlaylistSnapshot=snapshot;jfPlaylists=jf.playlists;$('dtcount').textContent=dt.playlists.length+' Playlists';$('jfcount').textContent=jfPlaylists.length+' Playlists';$('playlistrows').innerHTML=dt.playlists.length?dt.playlists.map(p=>`<div class="entry"><strong>${esc(p.name)}</strong> <span class="muted">${esc(p.owner)} · ${Number(p.count||0)} Titel</span></div>`).join(''):'Keine Downtify-Playlists';$('jfplaylistrows').innerHTML=jfPlaylists.length?jfPlaylists.map(p=>`<div class="entry row"><div style="flex:1"><strong>${esc(p.name)}</strong><div class="muted">${esc(p.user)}</div></div><details class="advanced"><summary>Verwalten</summary><div class="row"><button data-id="${esc(p.id)}" data-op="rename">Umbenennen</button><button data-id="${esc(p.id)}" data-op="privacy">Öffentlich/Privat</button><button data-id="${esc(p.id)}" data-op="merge">Zusammenführen</button></div></details></div>`).join(''):'Keine Jellyfin-Playlists';$('jfplaylistrows').querySelectorAll('button').forEach(b=>b.addEventListener('click',async()=>{const id=b.dataset.id,op=b.dataset.op;let data={id,operation:op};if(op==='rename'){data.name=prompt('Neuer Playlistname:');if(!data.name)return}if(op==='privacy'){data.public=confirm('OK = Öffentlich, Abbrechen = Privat');if(!confirm('Sichtbarkeit wirklich ändern?'))return}if(op==='merge'){const other=prompt('Quell-Playlist-ID: '+jfPlaylists.filter(x=>x.id!==id).map(x=>x.name+'='+x.id).join(', '));if(!other)return;data.source=other;if(!confirm('Titel in Zielplaylist übernehmen? Quelle bleibt bestehen.'))return}if(await act('playlist-manage',data))loadPlaylists()}))}catch(e){$('playlistrows').textContent='Playlists nicht verfügbar: '+e.message}finally{playlistsLoading=false}}
 async function loadIssues(){try{const d=await api('queue-issues');$('issues').innerHTML=d.issues.length?d.issues.map(x=>`<div class="compactrow"><strong>${esc(x.status)}</strong><span>${esc(x.title)}</span></div>`).join(''):'<p class="muted">Keine offenen oder fehlerhaften Queue-Einträge.</p>'}catch(e){$('issues').textContent='Queue nicht lesbar: '+e.message}}
-async function loadLog(){try{const lines=(await api('logs')).lines;$('log').textContent=lines.join('\n')||'Noch keine Vorgänge.';const important=lines.filter(x=>/FEHLER|ERROR|fehlgeschlagen|FERTIG|KOPIERT|BEREIT|OFFEN|PRUEFUNG/.test(x));$('activitysummary').textContent=important.length+' relevante Ereignisse · '+lines.filter(x=>/FEHLER|ERROR|fehlgeschlagen/.test(x)).length+' Hinweise/Fehler';$('activityrows').innerHTML=important.slice(-5).reverse().map(x=>`<div class="logrow ${/FEHLER|ERROR|fehlgeschlagen/.test(x)?'bad':'good'}">${esc(x)}</div>`).join('')||'<p class="muted">Noch keine Übertragungen oder Konflikte.</p>'}catch(e){notice(e.message)}}
-$('reloadusers').addEventListener('click',loadUsers);$('saveusers').addEventListener('click',saveUsers);$('savesettings').addEventListener('click',saveSettings);$('testconnection').addEventListener('click',testConnection);$('first-save').addEventListener('click',firstSave);$('runall').addEventListener('click',()=>{if(jobBusy){notice('Eine Synchronisierung läuft bereits.');return}act('run',{}).then(pollJob)});
+async function loadLog(){try{const lines=(await api('logs')).lines;$('log').textContent=lines.join('\n')||'Noch keine Vorgänge.';const errors=lines.filter(x=>/\b(ERROR|FEHLER|CRITICAL)\b|fehlgeschlagen/i.test(x));const warnings=lines.filter(x=>/\b(WARNING|WARNUNG)\b/.test(x)&&!/WARTET|Noch keine heruntergeladenen Titel/i.test(x));const entries=[...errors.slice(-12).reverse(),...warnings.slice(-5).reverse()].slice(0,15);$('activitysummary').textContent=errors.length?errors.length+' Fehler im Protokoll':warnings.length?warnings.length+' Hinweise':'Keine erkannten Fehler';$('activityrows').innerHTML=entries.length?entries.map(x=>`<div class="logrow bad">${esc(x.replace(/^\d{4}-\d\d-\d\d[ T]\d\d:\d\d:\d\d[,\.]?\d*\s*/,''))}</div>`).join(''):'<p class="muted">Alles ruhig. Technische Details findest du unten.</p>'}catch(e){$('activitysummary').textContent='Protokoll nicht erreichbar';$('log').textContent=e.message}}
+  $('reloadusers').addEventListener('click',loadUsers);$('saveusers').addEventListener('click',saveUsers);$('savesettings').addEventListener('click',saveSettings);$('testconnection').addEventListener('click',testConnection);$('first-save').addEventListener('click',firstSave);$('runall').addEventListener('click',()=>{if(jobBusy){notice('Eine Synchronisierung läuft bereits.');return}act('run',{}).then(pollJob)});
 let serviceOk=false;
 async function checkServices(){try{const d=await api('config');const mapped=(d.accounts||[]).filter(a=>a.enabled&&a.jellyfin_user).length;if(!d.jellyfin_api_key||!d.downtify_admin||!d.downtify_password){serviceOk=false;return}const result=await Promise.allSettled([api('users'),api('playlists')]);serviceOk=result.every(x=>x.status==='fulfilled')&&mapped>0}catch(e){serviceOk=false}}
 function stateView(d){const dot=$('mainlight'),title=$('maintitle'),sub=$('mainsub');let status='neutral';if(d.running){status='warn';title.textContent='Synchronisierung läuft';sub.textContent=(d.phase||'Verarbeitung')+(d.detail?' · '+d.detail:'')}else if(d.last_warning){status='bad';title.textContent='Letzter Lauf mit Hinweisen';sub.textContent=d.last_warning.replace(/^.*?(WARTET|ERROR) /,'').slice(0,240)}else if(!serviceOk){status='warn';title.textContent='Einrichtung prüfen';sub.textContent='Verbindung oder Nutzerzuordnung ist noch nicht vollständig.'}else{status='ok';title.textContent='Bereit';sub.textContent=d.auto_sync?'Automatische Prüfung ist aktiviert.':'Keine Übertragung aktiv. Manuelle Prüfung möglich.'}dot.className='dot '+status}
 let jobBusy=false;
-async function pollJob(){try{const d=await api('status');const busy=!!d.running;jobBusy=busy;stateView(d);if(d.last_warning)notifyError(d.last_warning);$('pausejob').textContent=d.paused?'Fortsetzen':'Pause';$('pausejob').disabled=!!d.stopping;$('stopjob').disabled=!!d.stopping;$('jobstatus').hidden=!busy;$('jobtitle').textContent=busy?'Synchronisierung läuft':d.phase||'Bereit';$('jobdetail').textContent=d.phase+' · '+(d.detail||'');$('jobsteps').innerHTML=(d.steps||[]).map(x=>`<div class="compactrow"><span>${esc(x.time)} · ${esc(x.phase)}</span><small>${esc(x.detail)}</small></div>`).join('');document.querySelectorAll('#runall,#saveusers,#savesettings,#first-save').forEach(el=>{el.disabled=busy});if(busy){}else if(lastBusy){if(document.querySelector('#activity.active')){loadLog();loadIssues()}}lastBusy=busy}catch(e){$('maintitle').textContent='Status nicht erreichbar';$('mainsub').textContent=e.message}}
+async function pollJob(){try{const d=await api('status');const busy=!!d.running;jobBusy=busy;stateView(d);if(d.last_warning)notifyError(d.last_warning);$('pausejob').textContent=d.paused?'Fortsetzen':'Pause';$('pausejob').disabled=!!d.stopping;$('stopjob').disabled=!!d.stopping;$('jobstatus').hidden=!busy||$('jobstatus').dataset.tab!=='queue';$('jobtitle').textContent=busy?'Synchronisierung läuft':d.phase||'Bereit';$('jobdetail').textContent=d.phase+' · '+(d.detail||'');$('jobsteps').innerHTML=(d.steps||[]).map(x=>`<div class="compactrow"><span>${esc(x.time)} · ${esc(x.phase)}</span><small>${esc(x.detail)}</small></div>`).join('');document.querySelectorAll('#runall,#saveusers,#savesettings,#first-save').forEach(el=>{el.disabled=busy});if(busy){}else if(lastBusy){if(document.querySelector('#activity.active')){loadLog();loadIssues()}}lastBusy=busy}catch(e){$('maintitle').textContent='Status nicht erreichbar';$('mainsub').textContent=e.message}}
 let syncEligibilityBusy=false;
 async function updateSyncEligibility(){if(syncEligibilityBusy)return;syncEligibilityBusy=true;try{
  const c=await api('config');const auto=!!c.auto_sync;
@@ -1121,7 +1156,7 @@ function notifyError(message){}
 $('pausejob').addEventListener('click',async()=>{const d=await api('status');if(await act('control',{action:d.paused?'resume':'pause'}))pollJob()});
 $('stopjob').addEventListener('click',async()=>{if(confirm('Synchronisierung nach dem aktuellen Dateischritt stoppen?')){if(await act('control',{action:'stop'}))pollJob()}});
 
-let lastBusy=false;loadSettings();loadUsers();pollJob();checkServices();setInterval(pollJob,1500);setInterval(checkServices,30000);setInterval(()=>{if(document.querySelector('#queue.active'))updateSyncEligibility()},12000);setInterval(()=>{if(document.querySelector('#playlists.active'))updateManual()},1500);setInterval(()=>{if(!document.hidden&&document.querySelector('#queue.active'))loadSyncResults()},6000);setInterval(()=>{if(!document.hidden&&document.querySelector('#playlists.active'))loadPlaylists()},4000);setInterval(()=>{if(!document.hidden&&document.querySelector('#activity.active')){loadLog();loadIssues()}},12000);$('stateaction').addEventListener('click',()=>tab('activity'));
+let lastBusy=false;$('jobstatus').dataset.tab='queue';loadSettings();loadUsers();pollJob();checkServices();setInterval(pollJob,1500);setInterval(checkServices,30000);setInterval(()=>{if(document.querySelector('#queue.active'))updateSyncEligibility()},12000);setInterval(()=>{if(document.querySelector('#playlists.active'))updateManual()},1500);setInterval(()=>{if(!document.hidden&&document.querySelector('#queue.active'))loadSyncResults()},6000);setInterval(()=>{if(!document.hidden&&document.querySelector('#playlists.active'))loadPlaylists()},4000);setInterval(()=>{if(!document.hidden&&document.querySelector('#activity.active')){loadLog();loadIssues()}},12000);$('stateaction').addEventListener('click',()=>tab('activity'));
 </script></body></html>'''
 STATE = {'running': False, 'last': '', 'thread': None, 'phase': 'Bereit', 'detail': '', 'steps': [], 'origin': '', 'warning': ''}
 STATE_LOCK = threading.Lock()
@@ -1152,7 +1187,15 @@ def progress(phase, detail=''):
     LOG.info('SCHRITT %s: %s', phase, detail)
 
 
+LOGIN_PAGE = r'''<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0c1017"><title>Vaultune · Anmelden</title><style>
+:root{color-scheme:dark;font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif}*{box-sizing:border-box}body{margin:0;min-height:100svh;background:#0c1017;color:#f6f8fb;display:grid;place-items:center;padding:24px}.card{width:min(100%,390px)}.symbol{display:grid;place-items:center;width:60px;height:60px;background:#163b34;color:#83e2c4;border-radius:18px;font-size:27px;font-weight:750;margin-bottom:28px}h1{font-size:34px;letter-spacing:-1.2px;margin:0 0 8px}p{color:#9aa8b7;font-size:16px;line-height:1.5;margin:0 0 36px}label{display:block;font-size:14px;color:#bac6d4;margin:0 0 20px}input{display:block;width:100%;margin-top:8px;border-radius:14px;border:1px solid #334052;background:#171f2b;color:#fff;padding:15px 16px;min-height:54px;font-size:17px;outline:none}input:focus{border-color:#68d8b7;box-shadow:0 0 0 3px #68d8b722}button{width:100%;border:0;border-radius:15px;background:#398e78;color:#fff;font-size:17px;font-weight:650;min-height:54px;margin-top:8px}button:disabled{opacity:.6}.error{color:#ffaaaa;min-height:26px;font-size:14px;margin:12px 0}small{color:#68788a;display:block;text-align:center;margin-top:30px;font-size:13px}
+</style></head><body><main class="card"><div class="symbol" aria-hidden="true">V</div><h1>Vaultune</h1><p>Deine Musik. Deine Übersicht.</p><form id="login"><label>Benutzername<input id="username" name="username" autocomplete="username" value="admin" required></label><label>Passwort<input id="password" name="password" type="password" autocomplete="current-password" required></label><button id="submit" type="submit">Anmelden</button><div id="error" class="error" role="alert" aria-live="polite"></div></form><small>Vaultune Bridge · Privater Zugang</small></main><script>
+document.getElementById('login').addEventListener('submit',async e=>{e.preventDefault();const b=document.getElementById('submit'),err=document.getElementById('error');b.disabled=true;err.textContent='';try{const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:document.getElementById('username').value,password:document.getElementById('password').value})});if(!r.ok)throw Error('Benutzername oder Passwort falsch');location.replace('/')}catch(x){err.textContent=x.message;b.disabled=false}});
+</script></body></html>'''
+
 CSRF = secrets.token_urlsafe(32)
+SESSION_LOCK = threading.RLock()
+SESSIONS = {}
 LOG_LINES = []
 
 
@@ -1503,32 +1546,71 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def authorized(self):
-        if not AUTH.exists():
-            return False
+        from http.cookies import SimpleCookie
         try:
-            header = self.headers.get('Authorization', '')
-            if not header.startswith('Basic '):
+            jar = SimpleCookie()
+            jar.load(self.headers.get('Cookie', ''))
+            cookie = jar.get('vaultune_session')
+            if not cookie:
                 return False
-            raw = base64.b64decode(header[6:], validate=True).decode('utf-8')
-            username, password = raw.split(':', 1)
-            if username != 'admin':
-                return False
-            record = json.loads(AUTH.read_text())
-            expected = bytes.fromhex(record['hash'])
-            candidate = hashlib.pbkdf2_hmac('sha256', password.encode(), bytes.fromhex(record['salt']), 300000)
-            return hmac.compare_digest(candidate, expected)
+            with SESSION_LOCK:
+                expiry = SESSIONS.get(cookie.value, 0)
+                if expiry <= time.time():
+                    SESSIONS.pop(cookie.value, None)
+                    return False
+                return True
         except Exception:
             return False
 
     def require_auth(self):
         if self.authorized():
             return True
-        self.send_response(401)
-        self.send_header('WWW-Authenticate', 'Basic realm="Vaultune Bridge"')
-        self.send_header('Content-Length', '0')
-        self.send_header('Cache-Control', 'no-store')
-        self.end_headers()
+        if self.path == '/':
+            self.send(200, LOGIN_PAGE, 'text/html')
+        else:
+            self.send(401, {'error': 'Bitte erneut anmelden'})
         return False
+
+    def check_password(self, password):
+        if not AUTH.exists() or not isinstance(password, str) or len(password) > 1024:
+            return False
+        try:
+            record = json.loads(AUTH.read_text())
+            expected = bytes.fromhex(record['hash'])
+            candidate = hashlib.pbkdf2_hmac('sha256', password.encode(), bytes.fromhex(record['salt']), 300000)
+            return hmac.compare_digest(candidate, expected)
+        except (ValueError, KeyError, OSError):
+            return False
+
+    def login_request(self):
+        if self.headers.get('Content-Type', '').split(';')[0] != 'application/json':
+            self.send(415, {'error': 'Ungültiges Format'})
+            return
+        try:
+            length = int(self.headers.get('Content-Length', '0'))
+            if not 0 < length <= 2048:
+                raise ValueError('Ungültige Anfrage')
+            data = json.loads(self.rfile.read(length))
+            valid = isinstance(data, dict) and data.get('username') == 'admin' and self.check_password(data.get('password'))
+        except (ValueError, TypeError, json.JSONDecodeError):
+            valid = False
+        if not valid:
+            time.sleep(0.6)
+            self.send(401, {'error': 'Anmeldung fehlgeschlagen'})
+            return
+        session = secrets.token_urlsafe(32)
+        with SESSION_LOCK:
+            for key, expiry in list(SESSIONS.items()):
+                if expiry <= time.time():
+                    SESSIONS.pop(key, None)
+            SESSIONS[session] = time.time() + 12 * 3600
+        secure = self.headers.get('X-Forwarded-Proto', '').lower() == 'https'
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/json; charset=utf-8')
+        self.send_header('Cache-Control', 'no-store')
+        self.send_header('Set-Cookie', 'vaultune_session=' + session + '; Path=/; HttpOnly; SameSite=Strict' + ('; Secure' if secure else ''))
+        self.end_headers()
+        self.wfile.write(b'{"ok":true}')
 
     def trusted(self):
         return bool(self.headers.get('Host'))
@@ -1598,6 +1680,9 @@ class Handler(BaseHTTPRequestHandler):
             self.send(500, {'error': str(e)})
 
     def do_POST(self):
+        if self.path == '/api/login':
+            self.login_request()
+            return
         if not self.require_auth():
             return
         if not self.trusted():
@@ -1611,10 +1696,24 @@ class Handler(BaseHTTPRequestHandler):
             if length > 200000 or length < 0:
                 raise ValueError('Anfrage zu gross')
             data = json.loads(self.rfile.read(length) or b'{}')
-            if STATE['running'] and self.path not in ('/api/control', '/api/push-subscribe'):
+            if STATE['running'] and self.path not in ('/api/control','/api/push-subscribe'):
                 self.send(409, {'error': 'Synchronisierung aktiv. Bitte warten.'})
                 return
-            if self.path == '/api/push-subscribe':
+            if self.path == '/api/logout':
+                from http.cookies import SimpleCookie
+                jar=SimpleCookie()
+                jar.load(self.headers.get('Cookie',''))
+                cookie=jar.get('vaultune_session')
+                if cookie:
+                    with SESSION_LOCK:
+                        SESSIONS.pop(cookie.value,None)
+                self.send_response(200)
+                self.send_header('Set-Cookie','vaultune_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0')
+                self.send_header('Content-Length','11')
+                self.send_header('Content-Type','application/json')
+                self.end_headers()
+                self.wfile.write(b'{"ok":true}')
+            elif self.path == '/api/push-subscribe':
                 store_push_subscription(data)
                 self.send(200,{'message':'Fehler-Push aktiviert'})
             elif self.path == '/api/setup-test':
@@ -1854,7 +1953,7 @@ if __name__ == '__main__':
     main()
 
 __VAULTUNE_V2_SOURCE__
-EXPECTED=dc33cd2a5299fe49d5dc391b6c5f22a52acf6eadb9b1235c597ec155ae1c76cd
+EXPECTED=7ccd81acc5910e3936e982c77d33194948da0803c1f470a699ab9080b28b3426
 ACTUAL=$(sha256sum "$TMP" | cut -d ' ' -f 1)
 if [ "$ACTUAL" != "$EXPECTED" ]; then printf 'Integritaetsfehler: erwartet %s, erhalten %s; Installation unveraendert\n' "$EXPECTED" "$ACTUAL" >&2; exit 1; fi
 echo '  OK: Integritaet des eingebetteten Programms'
