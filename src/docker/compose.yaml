@@ -67,7 +67,7 @@ services:
     container_name: seerr
     init: true
     environment: {TZ: "${TZ}"}
-    ports: ["5055:5055"]
+    ports: ["127.0.0.1:5055:5055"]
     volumes: ["./config/seerr:/app/config"]
     restart: unless-stopped
   
