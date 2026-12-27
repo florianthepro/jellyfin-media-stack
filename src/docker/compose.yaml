@@ -148,6 +148,6 @@ services:
       - "${BACKUP_DIR}:/backup-dest"
     restart: unless-stopped
 
-  volumes:
-    internxt-media:
-      external: true
+volumes:
+  internxt-media:
+    external: true
