@@ -18,6 +18,17 @@ services:
     volumes: ["./config/tailscale/state:/var/lib/tailscale"]
     devices: ["/dev/net/tun:/dev/net/tun"]
     cap_add: [NET_ADMIN, NET_RAW]
+    command: >
+      /bin/sh -c "
+        sleep 5;
+        tailscale funnel --bg --https=443 --set-path=/jellyfin http://127.0.0.1:8096;
+        tailscale funnel --bg --https=443 --set-path=/seerr http://127.0.0.1:5055;
+        tailscale funnel --bg --https=443 --set-path=/immich http://127.0.0.1:2283;
+        tailscale funnel --bg --https=443 --set-path=/downtify http://127.0.0.1:8000;
+        tailscale serve --bg --https=8443 --set-path=/qbittorrent http://127.0.0.1:8080;
+        tailscale serve --bg --https=8443 --set-path=/tdarr http://127.0.0.1:8265;
+        tailscale serve --bg --https=8443 --set-path=/epg http://127.0.0.1:3000
+      "
     restart: unless-stopped
 
   jellyfin:
