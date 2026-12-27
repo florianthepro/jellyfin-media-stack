@@ -981,16 +981,36 @@ button:disabled{opacity:.42}input,select{background:#10141c!important;color:#f3f
  .job-actions{position:relative;z-index:1}
 }
 @media(max-width:350px){nav#tabs button{font-size:9px!important;letter-spacing:-.035em}}
+
+/* Vaultune mobile navigation and progressive disclosure */
+#open-settings{min-width:44px;min-height:44px;border:0!important;background:transparent!important;font-size:23px!important;color:#b7c5d4!important;padding:4px!important}
+.settings-link{width:100%;display:flex;justify-content:space-between;align-items:center;text-align:left;min-height:52px;margin:10px 0 14px;background:#202936!important;border-color:#303d4c!important;font-weight:600}
+#settings>.panel>details{border-top:1px solid #303848;padding-top:12px}
+#settings>.panel>details>summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:#aebdca;font-weight:600}
+#users .sectionhead button,#settings .sectionhead button{min-height:40px}
+nav#tabs button{font-weight:600}
+@media(max-width:720px){
+ body{padding-bottom:calc(70px + env(safe-area-inset-bottom))!important}
+ main{padding:12px 12px calc(76px + env(safe-area-inset-bottom))!important}
+ nav#tabs{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important;padding:7px 10px calc(7px + env(safe-area-inset-bottom))!important;border-radius:16px 16px 0 0!important}
+ nav#tabs button{font-size:13px!important;min-height:49px!important;letter-spacing:0!important;white-space:nowrap!important;padding:9px 5px!important}
+ #open-settings{display:block!important}
+ .panel{padding:15px!important;margin-bottom:12px!important}
+ .sectionhead{align-items:center}
+ .mainstate{padding:14px!important}
+ .library-tools{margin:10px 0!important}
+}
+@media(max-width:350px){nav#tabs button{font-size:12px!important}}
 </style></head><body>
-<header><div class="header-inner"><div class="brand"><h1>Vaultune</h1><small>Downtify → Jellyfin</small></div><span class="versionlabel">Bridge Finalisierung</span></div></header>
+<header><div class="header-inner"><div class="brand"><h1>Vaultune</h1><small>Downtify → Jellyfin</small></div><button id="open-settings" type="button" aria-label="Einstellungen öffnen" title="Einstellungen">⚙</button></div></header>
 <main><div id="notice" role="status" aria-live="polite"></div>
 <div id="mainstate" class="mainstate"><span id="mainlight" class="dot"></span><div class="statecopy"><strong id="maintitle">Status wird geladen</strong><small id="mainsub">Verbindung wird geprüft.</small></div><button id="stateaction" type="button">Details</button></div>
 <div id="jobstatus" class="panel" hidden><div class="sectionhead"><div><h2 id="jobtitle">Synchronisierung läuft</h2><p id="jobdetail" class="muted"></p></div></div><div class="job-actions"><button id="pausejob" type="button">Pause</button><button id="stopjob" type="button">Stopp</button></div><div id="jobsteps" class="stack"></div></div>
 <div id="wizard" class="panel" hidden><h2>Ersteinrichtung</h2><p class="muted">Verbinde die beiden Dienste.</p><div class="fields"><label>Jellyfin-Adresse<input id="first-url" value="http://127.0.0.1:8096"></label><label>Jellyfin API-Key<input id="first-key" type="password" autocomplete="off"></label><label>Downtify-Adresse<input id="first-dt-url" value="http://127.0.0.1:8000"></label><label>Downtify Admin<input id="first-dt-admin"></label><label>Downtify Passwort<input id="first-dt-pass" type="password"></label><label>Musikverzeichnis<input id="first-root" placeholder="/mnt/media/vaultune/music"></label></div><button id="first-save" class="primary">Verbinden</button></div>
-<div class="workspace"><nav id="tabs" aria-label="Navigation"><button data-tab="users">Nutzer</button><button data-tab="playlists">Mediathek</button><button class="active" data-tab="queue">Übersicht</button><button data-tab="activity">Aktivität</button><button data-tab="settings">Einstellungen</button></nav>
-<section id="users"><div class="panel"><div class="sectionhead"><div><h2>Zuordnungen</h2></div><span id="usercount" class="badge"></span></div><div id="userrows" class="userlist"></div><div class="actionbar"><button id="reloadusers">Nutzer neu einlesen</button><button id="saveusers" class="primary">Speichern</button></div></div></section>
+<div class="workspace"><nav id="tabs" aria-label="Hauptnavigation"><button class="active" data-tab="queue">Übersicht</button><button data-tab="playlists">Playlists</button><button data-tab="activity">Aktivität</button></nav>
+<section id="users"><div class="panel"><div class="sectionhead"><div><h2>Nutzerzuordnungen</h2></div><button id="back-users" type="button">Zurück</button></div><span id="usercount" class="badge"></span><div id="userrows" class="userlist"></div><div class="actionbar"><button id="reloadusers">Nutzer neu einlesen</button><button id="saveusers" class="primary">Speichern</button></div></div></section>
 <section id="playlists"><div class="panel"><div class="sectionhead"><div><h2>Mediathek</h2><p class="muted">Downtify und Jellyfin</p></div></div><div class="inventory"><div class="inventory-card"><div class="sectionhead"><strong>Downtify</strong><span id="dtcount" class="badge"></span></div><div id="playlistrows" class="stack"></div></div><div class="inventory-card"><div class="sectionhead"><strong>Jellyfin</strong><span id="jfcount" class="badge"></span></div><div id="jfplaylistrows" class="stack"></div></div></div></div></section>
-<details class="library-tools"><summary>Manuelle Verwaltung</summary><section id="manual" class="embedded-manual"><div class="panel"><h2>Manuell</h2><p class="muted">Einzelne Playlists synchronisieren oder verwaltete Daten gezielt bereinigen.</p>
+<details class="library-tools" hidden><summary>Manuelle Verwaltung</summary><section id="manual" class="embedded-manual"><div class="panel"><h2>Manuell</h2><p class="muted">Einzelne Playlists synchronisieren oder verwaltete Daten gezielt bereinigen.</p>
 <label>Downtify-Nutzer<select id="manual-user"><option value="">Nutzer wählen</option></select></label>
 <label>Playlist<select id="manual-playlist"><option value="">Alle verwalteten Playlists</option></select></label>
 <div id="manual-hint" class="muted" role="status"></div>
@@ -1001,15 +1021,15 @@ button:disabled{opacity:.42}input,select{background:#10141c!important;color:#f3f
 </details>
 <section id="queue" class="active"><div class="panel"><h2>Übertragung</h2><div class="runbox"><p class="muted">Bereite neue Titel vor und behalte offene Downloads im Blick.</p><button id="runall" class="primary">Synchronisierung starten</button></div><div id="syncsummary" class="syncsummary muted" aria-live="polite"></div><div id="syncresults" class="syncresults"></div><div class="preview-head">Nächster Durchgang <span id="previewcount" class="muted"></span></div><div id="previewrows" class="stack"></div></div></section>
 <section id="activity"><div class="panel"><div class="sectionhead"><h2>Probleme & Aktivität</h2><button id="notify-errors" type="button" hidden>Fehlerhinweise</button></div><p class="muted">Letzte Ergebnisse und offene Vorgänge.</p><div id="activitysummary" class="statusbar"></div><div id="activityrows" class="stack"></div><details class="advanced"><summary>Technisches Protokoll</summary><pre id="log"></pre></details><details class="advanced"><summary>Downtify-Queue</summary><div id="issues" class="stack"></div></details></div></section>
-<section id="settings"><div class="panel"><h2>Einstellungen</h2><div class="fields"><label>Jellyfin URL<input id="jellyfin_url"></label><label>Jellyfin API-Key<input id="jellyfin_api_key" type="password"></label><label>Downtify URL<input id="downtify_url"></label><label>Downtify Admin<input id="downtify_admin"></label><label>Downtify Passwort<input id="downtify_password" type="password"></label><label>Downloads auf Debian<input id="downloads_dir"></label><label>Musikverzeichnis auf Debian<input id="library_dir"></label><label>Pfad im Jellyfin-Container<input id="jellyfin_container_prefix"></label></div><label>Automatisches Intervall in Minuten (0 = aus)<input id="interval_minutes" type="number" min="0" max="1440"></label><label class="scan-option"><input id="wait_for_scan" type="checkbox"> Auf Jellyfin-Bibliotheksscan warten (standardmäßig aus)</label><div class="row"><button id="savesettings" class="primary">Speichern</button><button id="testconnection">Verbindung prüfen</button></div></div></section>
+<section id="settings"><div class="panel"><div class="sectionhead"><h2>Einstellungen</h2><button id="back-settings" type="button">Fertig</button></div><button id="open-users" type="button" class="settings-link">Nutzerzuordnungen verwalten <span aria-hidden="true">›</span></button><details class="advanced"><summary>Verbindungen und erweiterte Optionen</summary><div class="fields"><label>Jellyfin URL<input id="jellyfin_url"></label><label>Jellyfin API-Key<input id="jellyfin_api_key" type="password"></label><label>Downtify URL<input id="downtify_url"></label><label>Downtify Admin<input id="downtify_admin"></label><label>Downtify Passwort<input id="downtify_password" type="password"></label><label>Downloads auf Debian<input id="downloads_dir"></label><label>Musikverzeichnis auf Debian<input id="library_dir"></label><label>Pfad im Jellyfin-Container<input id="jellyfin_container_prefix"></label></div><label>Automatisches Intervall in Minuten (0 = aus)<input id="interval_minutes" type="number" min="0" max="1440"></label><label class="scan-option"><input id="wait_for_scan" type="checkbox"> Auf Jellyfin-Bibliotheksscan warten (standardmäßig aus)</label><div class="row"><button id="savesettings" class="primary">Speichern</button><button id="testconnection">Verbindung prüfen</button></div></details></div></section>
 </div></main><script>
 const csrf='__CSRF__', $=id=>document.getElementById(id);let mappings=[],dtUsers=[],jfUsers=[],jfPlaylists=[];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function notice(s){$('notice').textContent=s}
 async function api(path,body){const r=await fetch('/api/'+path,{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json','X-Vaultune-CSRF':csrf},body:body===undefined?undefined:JSON.stringify(body)});const d=await r.json();if(!r.ok)throw Error(d.error||'HTTP '+r.status);return d}
 async function act(path,body){try{const d=await api(path,body);notice(d.message||'Gespeichert');return true}catch(e){notice('Fehler: '+e.message);return false}}
-function tab(name){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));document.querySelectorAll('section').forEach(s=>s.classList.toggle('active',s.id===name));if(name==='users')loadUsers();if(name==='playlists')loadPlaylists();if(name==='activity'){loadLog();loadIssues()};if(name==='settings')loadSettings();if(name==='queue'){pollJob();loadSyncResults();updateSyncEligibility()}if(name==='manual')loadManual()}
-document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>tab(b.dataset.tab)));
+function tab(name){document.querySelector('.library-tools').hidden=name!=='playlists';document.querySelectorAll('nav#tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));document.querySelectorAll('section').forEach(s=>s.classList.toggle('active',s.id===name));if(name==='users')loadUsers();if(name==='playlists')loadPlaylists();if(name==='activity'){loadLog();loadIssues()};if(name==='settings')loadSettings();if(name==='queue'){pollJob();loadSyncResults();updateSyncEligibility()}if(name==='manual')loadManual()}
+document.querySelectorAll('nav#tabs button').forEach(b=>b.addEventListener('click',()=>tab(b.dataset.tab)));$('open-settings').addEventListener('click',()=>tab('settings'));$('back-settings').addEventListener('click',()=>tab('queue'));$('open-users').addEventListener('click',()=>tab('users'));$('back-users').addEventListener('click',()=>tab('settings'));
 async function loadSettings(){try{const c=await api('config');$('first-root').value=c.library_dir||'/mnt/media/vaultune/music';for(const key of ['jellyfin_url','jellyfin_api_key','downtify_url','downtify_admin','downtify_password','downloads_dir','library_dir','jellyfin_container_prefix'])$(key).value=c[key]||'';$('interval_minutes').value=Math.round((c.interval_seconds||0)/60);$('wait_for_scan').checked=!!c.wait_for_scan;$('wizard').hidden=!!(c.jellyfin_api_key&&c.downtify_admin&&c.downtify_password);$('tabs').hidden=!$('wizard').hidden?true:false;document.querySelectorAll('main section').forEach(x=>x.hidden=!$('wizard').hidden)}catch(e){notice(e.message)}}
 async function saveSettings(){const d={};for(const key of ['jellyfin_url','jellyfin_api_key','downtify_url','downtify_admin','downtify_password','downloads_dir','library_dir','jellyfin_container_prefix'])d[key]=$(key).value.trim();d.interval_seconds=Math.max(0,Math.min(86400,Number($('interval_minutes').value)*60||0));d.wait_for_scan=$('wait_for_scan').checked;d.auto_sync=d.interval_seconds>0;if(await act('config',d))await loadSettings()}
 async function firstSave(){const d={jellyfin_url:$('first-url').value.trim(),jellyfin_api_key:$('first-key').value.trim(),downtify_url:$('first-dt-url').value.trim(),downtify_admin:$('first-dt-admin').value.trim(),downtify_password:$('first-dt-pass').value,library_dir:$('first-root').value.trim()};try{await api('setup-test',d);await api('config',d);$('wizard').hidden=true;$('tabs').hidden=false;document.querySelectorAll('main section').forEach(x=>x.hidden=false);notice('Beide APIs verbunden. Jetzt Nutzer zuordnen.');tab('users')}catch(e){notice('Einrichtung: '+e.message)}}
@@ -1591,7 +1611,7 @@ class Handler(BaseHTTPRequestHandler):
             if length > 200000 or length < 0:
                 raise ValueError('Anfrage zu gross')
             data = json.loads(self.rfile.read(length) or b'{}')
-            if STATE['running']:
+            if STATE['running'] and self.path not in ('/api/control', '/api/push-subscribe'):
                 self.send(409, {'error': 'Synchronisierung aktiv. Bitte warten.'})
                 return
             if self.path == '/api/push-subscribe':
@@ -1834,7 +1854,7 @@ if __name__ == '__main__':
     main()
 
 __VAULTUNE_V2_SOURCE__
-EXPECTED=fff4ce2222a670d8bb2f03c53d1c5f550599db6f742aa371a2b0123f77cdd7b4
+EXPECTED=dc33cd2a5299fe49d5dc391b6c5f22a52acf6eadb9b1235c597ec155ae1c76cd
 ACTUAL=$(sha256sum "$TMP" | cut -d ' ' -f 1)
 if [ "$ACTUAL" != "$EXPECTED" ]; then printf 'Integritaetsfehler: erwartet %s, erhalten %s; Installation unveraendert\n' "$EXPECTED" "$ACTUAL" >&2; exit 1; fi
 echo '  OK: Integritaet des eingebetteten Programms'
