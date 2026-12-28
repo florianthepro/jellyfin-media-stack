@@ -1,3 +1,4 @@
+```
 sudo apt update
 sudo apt install -y flatpak gnome-software-plugin-flatpak
 
