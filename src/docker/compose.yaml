@@ -85,8 +85,8 @@ services:
     environment: {PUID: "${PUID}", PGID: "${PGID}", TZ: "${TZ}", WEBUI_PORT: "8080", TORRENTING_PORT: "6881"}
     volumes:
       - "./config/qbittorrent:/config"
-      - "${MEDIA}/downloads:/downloads"
-    ports: ["127.0.0.1:8080:8080", "6881:6881", "6881:6881/udp"]
+      - "${MEDIA}/qbittorrent:/downloads"
+    ports: ["127.0.0.1:8081:8080", "6881:6881", "6881:6881/udp"]
     stop_grace_period: 150s
     restart: unless-stopped
 
