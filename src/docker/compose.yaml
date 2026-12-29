@@ -1,42 +1,5 @@
 name: jellyfin-media-stack
 services:
-  cloudflared:
-    profiles: [always-active]
-    image: cloudflare/cloudflared:latest
-    container_name: cloudflared
-    network_mode: host
-    environment: ["TUNNEL_TRANSPORT_PROTOCOL=http2"]
-    command: ["tunnel", "--no-autoupdate", "run", "--token", "${CLOUDFLARE_API_KEY}"]
-    restart: always
-
-  tailscale:
-    image: tailscale/tailscale:latest
-    container_name: tailscale
-    hostname: jfms
-    network_mode: host
-    environment: {TS_AUTHKEY: "${TS_AUTHKEY}", TS_STATE_DIR: "/var/lib/tailscale", TS_USERSPACE: "false", TS_EXTRA_ARGS: "--ssh --accept-dns=false"}
-    volumes: ["./config/tailscale/state:/var/lib/tailscale"]
-    devices: ["/dev/net/tun:/dev/net/tun"]
-    cap_add: [NET_ADMIN, NET_RAW]
-    command: >
-      /bin/sh -c "
-        sleep 5;
-        # --- Public (funnel, 443) ---
-        tailscale funnel --bg --https=443 --set-path=/jellyfin http://127.0.0.1:8096;
-        tailscale funnel --bg --https=443 --set-path=/downtify http://127.0.0.1:8000;
-        tailscale funnel --bg --https=443 --set-path=/seerr http://127.0.0.1:5055;
-        tailscale funnel --bg --https=443 --set-path=/immich http://127.0.0.1:2283;
-        # --- Tailnet (serve, 8443) ---
-        tailscale serve --bg --https=8443 --set-path=/epg http://127.0.0.1:3000;
-        tailscale serve --bg --https=8443 --set-path=/vaultune http://127.0.0.1:8099;
-        tailscale serve --bg --https=8443 --set-path=/radarr http://127.0.0.1:7878;
-        tailscale serve --bg --https=8443 --set-path=/sonarr http://127.0.0.1:8989;
-        tailscale serve --bg --https=8443 --set-path=/prowlarr http://127.0.0.1:9696;
-        tailscale serve --bg --https=8443 --set-path=/tdarr http://127.0.0.1:8265;
-        tailscale serve --bg --https=8443 --set-path=/qbittorrent http://127.0.0.1:8081;
-        tailscale serve --bg --https=8443 --set-path=/filebrowser http://127.0.0.1:8082
-      "
-    restart: unless-stopped
 
   jellyfin:
     image: jellyfin/jellyfin:latest
@@ -120,6 +83,7 @@ services:
   qbittorrent:
     image: lscr.io/linuxserver/qbittorrent:latest
     container_name: qbittorrent
+    network_mode: "service:gluetun"
     environment: {PUID: "${PUID}", PGID: "${PGID}", TZ: "${TZ}", WEBUI_PORT: "8080", TORRENTING_PORT: "6881"}
     volumes:
       - "./config/qbittorrent:/config"
@@ -195,6 +159,52 @@ services:
       - "./.env:/backup-src/.env:ro"
       - "/var/lib/docker-plugins/rclone/config:/backup-src/rclone:ro"
       - "${BACKUP_DIR}:/backup-dest"
+    restart: unless-stopped
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: cloudflared
+    network_mode: host
+    environment: ["TUNNEL_TRANSPORT_PROTOCOL=http2"]
+    command: ["tunnel", "--no-autoupdate", "run", "--token", "${CLOUDFLARE_API_KEY}"]
+    restart: always
+
+  tailscale:
+    image: tailscale/tailscale:latest
+    container_name: tailscale
+    hostname: jfms
+    network_mode: host
+    environment: {TS_AUTHKEY: "${TS_AUTHKEY}", TS_STATE_DIR: "/var/lib/tailscale", TS_USERSPACE: "false", TS_EXTRA_ARGS: "--ssh --accept-dns=false"}
+    volumes: ["./config/tailscale/state:/var/lib/tailscale"]
+    devices: ["/dev/net/tun:/dev/net/tun"]
+    cap_add: [NET_ADMIN, NET_RAW]
+    command: >
+      /bin/sh -c "
+        sleep 5;
+        # --- Public (funnel, 443) ---
+        tailscale funnel --bg --https=443 --set-path=/jellyfin http://127.0.0.1:8096;
+        tailscale funnel --bg --https=443 --set-path=/downtify http://127.0.0.1:8000;
+        tailscale funnel --bg --https=443 --set-path=/seerr http://127.0.0.1:5055;
+        tailscale funnel --bg --https=443 --set-path=/immich http://127.0.0.1:2283;
+        # --- Tailnet (serve, 8443) ---
+        tailscale serve --bg --https=8443 --set-path=/epg http://127.0.0.1:3000;
+        tailscale serve --bg --https=8443 --set-path=/vaultune http://127.0.0.1:8099;
+        tailscale serve --bg --https=8443 --set-path=/radarr http://127.0.0.1:7878;
+        tailscale serve --bg --https=8443 --set-path=/sonarr http://127.0.0.1:8989;
+        tailscale serve --bg --https=8443 --set-path=/prowlarr http://127.0.0.1:9696;
+        tailscale serve --bg --https=8443 --set-path=/tdarr http://127.0.0.1:8265;
+        tailscale serve --bg --https=8443 --set-path=/qbittorrent http://127.0.0.1:8081;
+        tailscale serve --bg --https=8443 --set-path=/filebrowser http://127.0.0.1:8082
+      "
+    restart: unless-stopped
+
+  gluetun:
+    image: qmcgaw/gluetun:latest
+    container_name: gluetun
+    cap_add: [NET_ADMIN]
+    devices: ["/dev/net/tun:/dev/net/tun"]
+    environment: {VPN_SERVICE_PROVIDER: "mullvad", VPN_TYPE: "wireguard", WIREGUARD_PRIVATE_KEY: "${MULLVAD_WG_PRIVATE_KEY}", WIREGUARD_ADDRESSES: "${MULLVAD_WG_ADDRESS}", FIREWALL_INPUT_PORTS: "8080", FIREWALL_VPN_INPUT_PORTS: "6881"}
+    ports: ["127.0.0.1:8081:8080", "6881:6881", "6881:6881/udp"]
     restart: unless-stopped
 
 # Optional via Docker Plugin
