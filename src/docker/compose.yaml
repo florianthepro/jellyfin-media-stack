@@ -147,7 +147,7 @@ services:
     container_name: immich-server
     environment: {TZ: "${TZ}", DB_USERNAME: "${DB_USERNAME}", DB_PASSWORD: "${DB_PASSWORD}", DB_DATABASE_NAME: "${DB_DATABASE_NAME}"}
     volumes:
-      - "/srv/immich/library:/data"
+      - "./config/immich/library:/data"
       - "./data/immich/cache:/cache"
       - "/etc/localtime:/etc/localtime:ro"
     ports: ["127.0.0.1:2283:2283"]
