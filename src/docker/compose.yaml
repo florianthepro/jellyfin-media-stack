@@ -164,6 +164,17 @@ services:
     shm_size: 128mb
     restart: unless-stopped
 
+  filebrowser:
+    image: filebrowser/filebrowser:s6
+    container_name: filebrowser
+    environment: {PUID: "${PUID}", PGID: "${PGID}", TZ: "${TZ}"}
+    volumes:
+      - "./config/filebrowser:/config"
+      - "./config/filebrowser/database:/database"
+      - "${MEDIA}:/srv"
+    ports: ["127.0.0.1:8082:80"]
+    restart: unless-stopped
+
   backup:
     image: alpine:3.20
     container_name: jfms-backup
@@ -179,6 +190,7 @@ services:
       - "${BACKUP_DIR}:/backup-dest"
     restart: unless-stopped
 
-volumes:
-  internxt-media:
-    external: true
+# Optional via Docker Plugin
+# volumes:
+#   internxt-media:
+#     external: true
