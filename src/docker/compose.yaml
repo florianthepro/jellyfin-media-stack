@@ -46,7 +46,7 @@ services:
     volumes:
       - "./config/jellyfin/config:/config"
       - "./data/jellyfin/cache:/cache"
-      - "${MEDIA}:/media:r"
+      - "${MEDIA}:/media:ro"
       - "${MEDIA}/jellyfin/recordings/:/media/jellyfin/recordings:rw"
       - "./config/jellyfin/livetv/channels:/livetv/channels"
     restart: unless-stopped
