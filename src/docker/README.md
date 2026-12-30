@@ -31,7 +31,9 @@ docker logs qbittorrent | grep -i "temporary password"
 Einstellungen → Erweitert: Netzwerkschnittstelle `tun0` (Fallback bei Verbindungsproblemen: `Beliebiges Interface`).  
 In Radarr/Sonarr unter Settings → Download Clients → qBittorrent: Host `gluetun`, Port `8080`, API Key/Benutzername/Passwort aus qBittorrent.
 
-<br>---<br><br> ### Dienste verknüpfen (API-Keys)
+---
+
+### Dienste verknüpfen (API-Keys)
 
 Reihenfolge: Prowlarr → Radarr/Sonarr → Seerr → Jellyfin.
 
@@ -43,9 +45,13 @@ Prowlarr `http://127.0.0.1:9696` → Settings → Apps → Add Application: Rada
 Seerr-Setup: Jellyfin-URL `http://jellyfin:8096` + Jellyfin-Admin-Konto. Danach Seerr Settings → General → API Key kopieren.  
 Seerr Settings → Services: Radarr `http://radarr:7878` + API Key, Sonarr `http://sonarr:8989` + API Key.
 
+---
+
 ### FileBrowser
 
 `http://127.0.0.1:8082` → `admin`/`admin` → Passwort sofort ändern.
+
+---
 
 ### Übersicht: Lokal & Tailnet
 
