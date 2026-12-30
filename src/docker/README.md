@@ -47,7 +47,8 @@ Reihenfolge: Prowlarr → Radarr/Sonarr → Seerr → Jellyfin.
   - Radarr: `http://radarr:7878` + API Key
   - Sonarr: `http://sonarr:8989` + API Key
 
-## 4. Übersicht: Lokal & Tailnet
+<details>
+<summary>Übersicht: Lokal & Tailnet</summary>
 
 ### Lokal (Host `127.0.0.1`)
 | Dienst | URL |
@@ -96,3 +97,48 @@ Reihenfolge: Prowlarr → Radarr/Sonarr → Seerr → Jellyfin.
 | Seerr | `seerr` | `5055` |
 | Immich | `immich-server` | `2283` |
 | IPTV-EPG | `iptv-epg` | `3000` |
+
+</details>
+
+
+
+### qBittorrent einrichten & verbinden
+
+1. **Temporäres Passwort holen**:
+   ```bash
+   docker logs qbittorrent | grep -i "temporary password"
+   ```
+2. **WebUI öffnen**: `http://127.0.0.1:8081` → mit `admin` + temporärem Passwort einloggen → Passwort in **Einstellungen → WebUI** ändern.
+3. **VPN-Bindung in qBittorrent setzen** (**Einstellungen → Erweitert**):
+   - Netzwerkschnittstelle: `tun0` (Fallback bei Verbindungsproblemen: `Beliebiges Interface`)
+   - Optionale IP-Adresse: `Alle IPv4`
+4. **Kategorien anlegen** (**Torrents → Kategorien**): `radarr` und `sonarr`.
+5. **In Radarr/Sonarr eintragen** (**Settings → Download Clients → qBittorrent**):
+   - Host: `gluetun`
+   - Port: `8080`
+   - Benutzername/Passwort: aus qBittorrent
+   - Category: `radarr` bzw. `sonarr`
+
+---
+
+### Weitere einmalige/externe Schritte
+
+- **Host-Rechte für `./config`, `./data` und `${MEDIA}`**:
+  ```bash
+  chown -R ${PUID}:${PGID} ./config ./data
+  ```
+- **Immich-Backup ergänzen**: Die Postgres-Daten liegen unter `./data/immich/postgres` und werden vom `backup`-Container **nicht** erfasst. Regelmäßig dumpen (z. B. per Cron auf dem Host):
+  ```bash
+  docker exec immich-postgres pg_dump -U "${DB_USERNAME}" "${DB_DATABASE_NAME}" > ./config/immich/db.sql
+  ```
+- **FileBrowser**: Erster Login unter `http://127.0.0.1:8082` (`admin`/`admin`), Passwort sofort ändern.
+- **Jellyfin-Mediatheken**: Nach dem Assistenten `/media/movies` und `/media/tv` hinzufügen.
+- **IPTV-EPG Output prüfen**: Falls der Container standardmäßig nicht nach `/epg/output` schreibt, Startbefehl/Argument in Compose auf `--output=/epg/output/guide.xml` setzen, sonst bleibt `./data/iptv-epg` leer.
+- **Tokens in `.env`**: `TS_AUTHKEY` (Tailscale Admin → Settings → Keys), `CLOUDFLARE_API_KEY` (Cloudflare Zero Trust → Tunnel-Token), `TDARR_API_KEY` (Tdarr WebUI → Settings → API) vor dem Start eintragen.
+
+<details>
+<summary>Hier klicken zum Ausklappen</summary>
+
+Inhalt hier (Markdown geht, wenn eine Leerzeile nach `</summary>` steht).
+
+</details>
