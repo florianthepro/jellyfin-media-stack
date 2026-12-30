@@ -12,13 +12,15 @@ Seerr läuft als `node`-User (UID 1000) und unterstützt kein PUID/PGID. Config-
 chown -R 1000:1000 ./config/seerr
 ```
 
-## Mullvad WireGuard (Gluetun)
+---
+
+#### Mullvad WireGuard (Gluetun)
 
 [mullvad.net](https://mullvad.net) öffnen → mit Kontonummer einloggen → WireGuard-Konfigurationsgenerator → Plattform wählen (z. B. Linux) → Generate key → Land/Stadt/Server auswählen → `.conf` herunterladen.  
 Aus der `.conf` in `.env` übernehmen: `PrivateKey` → `MULLVAD_WG_PRIVATE_KEY`, `Address` (IPv4, z. B. `10.x.x.x/32`) → `MULLVAD_WG_ADDRESS`.  
 Der Key ist serverunabhängig; der tatsächliche Standort wird in Gluetun über `SERVER_COUNTRIES` gesetzt.
 
-## qBittorrent einrichten & verbinden
+### qBittorrent einrichten & verbinden
 
 Temporäres Passwort holen:
 ```bash
@@ -29,7 +31,7 @@ docker logs qbittorrent | grep -i "temporary password"
 Einstellungen → Erweitert: Netzwerkschnittstelle `tun0` (Fallback bei Verbindungsproblemen: `Beliebiges Interface`).  
 In Radarr/Sonarr unter Settings → Download Clients → qBittorrent: Host `gluetun`, Port `8080`, API Key/Benutzername/Passwort aus qBittorrent.
 
-## Dienste verknüpfen (API-Keys)
+### Dienste verknüpfen (API-Keys)
 
 Reihenfolge: Prowlarr → Radarr/Sonarr → Seerr → Jellyfin.
 
@@ -41,13 +43,13 @@ Prowlarr `http://127.0.0.1:9696` → Settings → Apps → Add Application: Rada
 Seerr-Setup: Jellyfin-URL `http://jellyfin:8096` + Jellyfin-Admin-Konto. Danach Seerr Settings → General → API Key kopieren.  
 Seerr Settings → Services: Radarr `http://radarr:7878` + API Key, Sonarr `http://sonarr:8989` + API Key.
 
-## FileBrowser
+### FileBrowser
 
 `http://127.0.0.1:8082` → `admin`/`admin` → Passwort sofort ändern.
 
-## Übersicht: Lokal & Tailnet
+### Übersicht: Lokal & Tailnet
 
-### Lokal (Host `127.0.0.1`)
+#### Lokal (Host `127.0.0.1`)
 | Dienst | URL |
 |---|---|
 | Jellyfin | http://127.0.0.1:8096 |
@@ -63,7 +65,7 @@ Seerr Settings → Services: Radarr `http://radarr:7878` + API Key, Sonarr `http
 | Downtify | http://127.0.0.1:8000 |
 | IPTV-EPG | http://127.0.0.1:3000 |
 
-### Tailscale Funnel (öffentlich, HTTPS 443)
+#### Tailscale Funnel (öffentlich, HTTPS 443)
 | Pfad | Ziel |
 |---|---|
 | `/jellyfin` | http://127.0.0.1:8096 |
@@ -71,7 +73,7 @@ Seerr Settings → Services: Radarr `http://radarr:7878` + API Key, Sonarr `http
 | `/seerr` | http://127.0.0.1:5055 |
 | `/immich` | http://127.0.0.1:2283 |
 
-### Tailscale Serve (nur Tailnet, HTTPS 8443)
+#### Tailscale Serve (nur Tailnet, HTTPS 8443)
 | Pfad | Ziel |
 |---|---|
 | `/epg` | http://127.0.0.1:3000 |
@@ -83,7 +85,7 @@ Seerr Settings → Services: Radarr `http://radarr:7878` + API Key, Sonarr `http
 | `/filebrowser` | http://127.0.0.1:8082 |
 | `/portainer` | http://127.0.0.1:9000 |
 
-### Docker-intern (Service-zu-Service)
+#### Docker-intern (Service-zu-Service)
 | Dienst | Host | Port |
 |---|---|---|
 | qBittorrent WebUI | `gluetun` | `8080` |
