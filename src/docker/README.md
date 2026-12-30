@@ -6,7 +6,7 @@ Kurze Einrichtungshilfe
 
 1. https://mullvad.net](https://mullvad.net)
 2. mit Kontonummer einloggen
-3. >**WireGuard-Konfigurationsgenerator** klicken
+3. **>WireGuard-Konfigurationsgenerator** klicken
 4. Plattform wählen (z. B. Linux)
 5. >**Generate key** klicken
 6. Land/Stadt/Server auswählen und `.conf` herunterladen.
