@@ -14,9 +14,9 @@ Aus der `.conf` in `.env` übernehmen:
 - `PrivateKey` → `MULLVAD_WG_PRIVATE_KEY`
 - `Address` (IPv4, z. B. `10.x.x.x/32`) → `MULLVAD_WG_ADDRESS`
 
-> Der Key ist serverunabhängig; der tatsächliche Standort wird in Gluetun über `SERVER_COUNTRIES` gesetzt (aktuell `Sweden`).
+> Der Key ist serverunabhängig; der tatsächliche Standort wird in Gluetun über `SERVER_COUNTRIES` gesetzt
 
-## 2. Seerr-Rechte setzen (einmalig)
+## 2. Seerr-Rechte setzen
 
 Seerr läuft als `node`-User (UID 1000) und unterstützt kein PUID/PGID. Der Config-Ordner muss auf dem Host diesem User gehören:
 
