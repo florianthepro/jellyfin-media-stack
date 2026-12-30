@@ -19,7 +19,7 @@ services:
     container_name: iptv-epg
     ports: ["127.0.0.1:3000:3000"]
     environment: {TZ: "${TZ}", CRON_SCHEDULE: "30 2 * * *", DAYS: "7", RUN_AT_STARTUP: "true"}
-    volumes: ["./config/iptv-epg/public/channels_v3.xml:/epg/public/channels.xml:ro"]
+    volumes: ["./config/iptv-epg/public/channels_v3.xml:/epg/public/channels.xml:ro", "./data/iptv-epg:/epg/output"]
     restart: unless-stopped
 
   downtify:
@@ -29,7 +29,7 @@ services:
     environment: {TZ: "${TZ}", PUID: "${PUID}", PGID: "${PGID}", HOME: "/data"}
     volumes:
       - "./data/downtify/downloads:/downloads"
-      - "./data/downtify/data:/data"
+      - "./config/downtify:/data"
     restart: unless-stopped
 
   seerr:
@@ -112,7 +112,7 @@ services:
     container_name: immich-server
     environment: {TZ: "${TZ}", DB_USERNAME: "${DB_USERNAME}", DB_PASSWORD: "${DB_PASSWORD}", DB_DATABASE_NAME: "${DB_DATABASE_NAME}"}
     volumes:
-      - "./config/immich/library:/data"
+      - "./data/immich/library:/data"
       - "./data/immich/cache:/cache"
       - "/etc/localtime:/etc/localtime:ro"
     ports: ["127.0.0.1:2283:2283"]
@@ -132,7 +132,7 @@ services:
     image: ghcr.io/immich-app/postgres:19-vectorchord1.5.0
     container_name: immich-postgres
     environment: {POSTGRES_PASSWORD: "${DB_PASSWORD}", POSTGRES_USER: "${DB_USERNAME}", POSTGRES_DB: "${DB_DATABASE_NAME}", POSTGRES_INITDB_ARGS: "--data-checksums"}
-    volumes: ["./config/immich/postgres:/var/lib/postgresql/data"]
+    volumes: ["./data/immich/postgres:/var/lib/postgresql/data"] # pg_dump nach ./config schreiben.
     shm_size: 128mb
     restart: unless-stopped
 
@@ -196,7 +196,7 @@ services:
         tailscale serve --bg --https=8443 --set-path=/tdarr http://127.0.0.1:8265;
         tailscale serve --bg --https=8443 --set-path=/qbittorrent http://127.0.0.1:8081;
         tailscale serve --bg --https=8443 --set-path=/filebrowser http://127.0.0.1:8082
-        tailscale serve --bg --https=8443 --set-path=/filebrowser http://127.0.0.1:8082
+        tailscale serve --bg --https=8443 --set-path=/portainer http://127.0.0.1:9000
       "
     restart: unless-stopped
 
