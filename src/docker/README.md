@@ -1,26 +1,13 @@
-# jellyfin-media-stack
-
 Kurze Einrichtungshilfe
 
 <details>
-<summary>Mullvad WireGuard (Gluetun)</summary>
+<summary>Rechte setzen</summary>
+  
+Host-Rechte für `./config`, `./data` und `${MEDIA}`
 
-[https://mullvad.net](https://mullvad.net)
-mit Kontonummer einloggen
-**>WireGuard-Konfigurationsgenerator** klicken
-Plattform wählen (z. B. Linux)
-**>Generate key** klicken
-Land/Stadt/Server auswählen und `.conf` herunterladen.
-Aus der `.conf` in `.env` übernehmen:
-- `PrivateKey` → `MULLVAD_WG_PRIVATE_KEY`
-- `Address` (IPv4, z. B. `10.x.x.x/32`) → `MULLVAD_WG_ADDRESS`
-
-> Der Key ist serverunabhängig; der tatsächliche Standort wird in Gluetun über `SERVER_COUNTRIES` gesetzt
-
-</details>
-
-<details>
-<summary>Seerr-Rechte setzen</summary>
+  ```bash
+  chown -R ${PUID}:${PGID} ./config ./data
+  ```
 
 Seerr läuft als `node`-User (UID 1000) und unterstützt kein PUID/PGID. Der Config-Ordner muss auf dem Host diesem User gehören:
 
@@ -53,6 +40,47 @@ Reihenfolge: Prowlarr → Radarr/Sonarr → Seerr → Jellyfin.
 - In Seerr unter **Settings → Services**:
   - Radarr: `http://radarr:7878` + API Key
   - Sonarr: `http://sonarr:8989` + API Key
+
+</details>
+
+<details>
+<summary>qBittorrent einrichten & verbinden</summary>
+
+1. **Temporäres Passwort holen**:
+   ```bash
+   docker logs qbittorrent | grep -i "temporary password"
+   ```
+2. **WebUI öffnen**: `http://127.0.0.1:8081` → mit `admin` + temporärem Passwort einloggen → Passwort in **Einstellungen → WebUI** ändern.
+3. **VPN-Bindung in qBittorrent setzen** (**Einstellungen → Erweitert**):
+   - Netzwerkschnittstelle: `tun0` (Fallback bei Verbindungsproblemen: `Beliebiges Interface`)
+5. **In Radarr/Sonarr eintragen** (**Settings → Download Clients → qBittorrent**):
+   - Host: `gluetun`
+   - Port: `8080`
+   - API Key: aus qBittorrent
+
+</details>
+
+<details>
+<summary>Mullvad WireGuard (Gluetun)</summary>
+
+[https://mullvad.net](https://mullvad.net)
+mit Kontonummer einloggen
+**>WireGuard-Konfigurationsgenerator** klicken
+Plattform wählen (z. B. Linux)
+**>Generate key** klicken
+Land/Stadt/Server auswählen und `.conf` herunterladen.
+Aus der `.conf` in `.env` übernehmen:
+- `PrivateKey` → `MULLVAD_WG_PRIVATE_KEY`
+- `Address` (IPv4, z. B. `10.x.x.x/32`) → `MULLVAD_WG_ADDRESS`
+
+> Der Key ist serverunabhängig; der tatsächliche Standort wird in Gluetun über `SERVER_COUNTRIES` gesetzt
+
+</details>
+
+<details>
+<summary>FileBrowser</summary>
+
+Erster Login unter `http://127.0.0.1:8082` (`admin`/`admin`), Passwort sofort ändern.
 
 </details>
 
@@ -109,43 +137,6 @@ Reihenfolge: Prowlarr → Radarr/Sonarr → Seerr → Jellyfin.
 
 </details>
 
-
-<details>
-<summary>qBittorrent einrichten & verbinden</summary>
-
-1. **Temporäres Passwort holen**:
-   ```bash
-   docker logs qbittorrent | grep -i "temporary password"
-   ```
-2. **WebUI öffnen**: `http://127.0.0.1:8081` → mit `admin` + temporärem Passwort einloggen → Passwort in **Einstellungen → WebUI** ändern.
-3. **VPN-Bindung in qBittorrent setzen** (**Einstellungen → Erweitert**):
-   - Netzwerkschnittstelle: `tun0` (Fallback bei Verbindungsproblemen: `Beliebiges Interface`)
-   - Optionale IP-Adresse: `Alle IPv4`
-4. **Kategorien anlegen** (**Torrents → Kategorien**): `radarr` und `sonarr`.
-5. **In Radarr/Sonarr eintragen** (**Settings → Download Clients → qBittorrent**):
-   - Host: `gluetun`
-   - Port: `8080`
-   - Benutzername/Passwort: aus qBittorrent
-   - Category: `radarr` bzw. `sonarr`
-
-</details>
-
-
-<details>
-<summary>FileBrowser</summary>
-
-Erster Login unter `http://127.0.0.1:8082` (`admin`/`admin`), Passwort sofort ändern.
-
-</details>
-
-<details>
-<summary>**Host-Rechte für `./config`, `./data` und `${MEDIA}`**</summary>
-
-  ```bash
-  chown -R ${PUID}:${PGID} ./config ./data
-  ```
-
-</details>
 <!--
 - **Immich-Backup ergänzen**: Die Postgres-Daten liegen unter `./data/immich/postgres` und werden vom `backup`-Container **nicht** erfasst. Regelmäßig dumpen (z. B. per Cron auf dem Host):
   ```bash
