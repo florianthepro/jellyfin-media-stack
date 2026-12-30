@@ -135,7 +135,7 @@ def preview_queue(cfg):
                 key = safe(pl.get('_vaultune_key') or name)
                 for f in dict.fromkeys(x for x in files if isinstance(x,str)):
                     try:
-                        rel = relative(f)
+                        rel = download_relative(f, cfg['downloads_dir'])
                         if rel.suffix.lower() not in AUDIO:
                             pending += 1
                             continue
@@ -235,6 +235,25 @@ def relative(s):
     if p.is_absolute() or not p.parts or any(x in ('.', '..') for x in p.parts):
         raise ValueError('Unsicherer Dateipfad')
     return p
+
+
+
+def download_relative(value, download_root):
+    raw = str(value)
+    if "\\" in raw or "\x00" in raw:
+        raise ValueError('Unsicherer Dateipfad')
+    p = Path(raw)
+    root = Path(download_root).resolve()
+    if p.is_absolute():
+        if '..' in p.parts:
+            raise ValueError('Unsicherer Dateipfad')
+        if p.is_relative_to(root):
+            p = p.relative_to(root)
+        elif p.is_relative_to(Path('/downloads')):
+            p = p.relative_to('/downloads')
+        else:
+            raise ValueError('Dateipfad ausserhalb des Downtify-Downloads')
+    return relative(str(p))
 
 
 def sha256(p):
@@ -350,7 +369,7 @@ def check_ready(cfg, token, pl, source_dir=None):
         raise RuntimeError('Nutzerquelle ausserhalb des Downtify-Downloadpfads')
     sources = []
     for f in files:
-        rel = relative(f)
+        rel = download_relative(f, cfg['downloads_dir'])
         if rel.suffix.lower() not in AUDIO:
             raise RuntimeError('Playlist enthaelt Nicht-Audio-Datei')
         p = root / rel
@@ -572,7 +591,7 @@ def archive_playlist(cfg, conn, account, name, pid, ready):
         LOG.warning('M3U-Quellarchivierung zurueckgestellt: %s',exc)
     return str(dest)
 
-def process(cfg, conn, account, token, pl, shared):
+def process(cfg, conn, account, token, pl, shared, manual=False):
     dt_user = safe(account['downtify_user'])
     jf_name = safe(account['jellyfin_user'])
     name = safe(pl['name'])
@@ -598,7 +617,7 @@ def process(cfg, conn, account, token, pl, shared):
         raise RuntimeError('Unsicherer Playlist-Zielpfad')
     uid = jellyfin_user(cfg, jf_name)
     archive = archived_state(conn, dt_user, storage_key)
-    if archive and not archive[2]:
+    if archive and not archive[2] and not manual:
         # User deletion is intentional. Do not recreate or refill an archived playlist.
         return ('Archiviert', 'Bereits uebertragen; keine automatische Wiederherstellung')
     ready = []
@@ -606,7 +625,7 @@ def process(cfg, conn, account, token, pl, shared):
     for f in paths:
         checkpoint()
         try:
-            rel = relative(f)
+            rel = download_relative(f, cfg['downloads_dir'])
             if rel.suffix.lower() not in AUDIO:
                 pending.append(f + ': kein Audioformat')
                 continue
@@ -675,12 +694,21 @@ def process(cfg, conn, account, token, pl, shared):
     progress('Playlist aktualisieren', f'{jf_name} / {name}')
     pid = None if storage_key.startswith('@id-') else find_playlist(cfg, uid, name)
     known = conn.execute('SELECT jellyfin_id FROM playlist_state WHERE account=? AND playlist=?', (dt_user, storage_key)).fetchone()
-    if storage_key.startswith('@id-') and known and known[0]:
+    if known and known[0]:
         pid = known[0]
+    if manual and pid:
+        try:
+            jf(cfg, f'/Playlists/{pid}/Items', params={'UserId':uid,'Limit':1})
+        except RuntimeError as exc:
+            if 'HTTP 404' not in str(exc):
+                raise
+            pid = None
     if archive and archive[2] and not pid:
         LOG.info('MANUELL: Wiederherstellung von %s/%s angefordert',dt_user,name)
     if known and pid and known[0] != pid:
         raise RuntimeError('Playlist-ID wurde extern geaendert; keine neue Playlist erstellt')
+    if not pid and known and not manual:
+        raise RuntimeError('Gespeicherte Jellyfin-Playlist fehlt; keine automatische Wiederherstellung')
     if not pid:
         d = jf(cfg, '/Playlists', method='POST', data={'Name': name, 'UserId': uid, 'IsPublic': False, 'MediaType': 'Audio', 'Ids': ids})
         pid = d.get('Id') if isinstance(d, dict) else None
@@ -693,6 +721,11 @@ def process(cfg, conn, account, token, pl, shared):
             jf(cfg, f'/Playlists/{pid}/Items', method='POST', params={'Ids': ','.join(missing[n:n+100]), 'UserId': uid})
     # A successful POST is not proof that Jellyfin has persisted every item.
     confirmed = playlist_items(cfg, pid, uid)
+    missing_after_post = [x for x in ids if x not in confirmed]
+    if missing_after_post:
+        for n in range(0, len(missing_after_post), 100):
+            jf(cfg, f'/Playlists/{pid}/Items', method='POST', params={'Ids': ','.join(missing_after_post[n:n+100]), 'UserId':uid})
+        confirmed = playlist_items(cfg, pid, uid)
     unconfirmed = [item for item in ids if item not in confirmed]
     conn.execute('INSERT OR REPLACE INTO playlist_state VALUES (?, ?, ?)', (dt_user, storage_key, pid))
     conn.commit()
@@ -702,7 +735,11 @@ def process(cfg, conn, account, token, pl, shared):
     LOG.info('FERTIG %s/%s: %d verfuegbare Titel integriert; %d offen', jf_name, name, len(ids), len(pending))
     outstanding = len(pending) + max(0, len(expected)-len(ids))
     if not outstanding:
-        archive_playlist(cfg, conn, account, storage_key, pid, ready)
+        if manual and archive:
+            conn.execute('UPDATE archived_playlists SET jellyfin_id=?,restore_requested=0 WHERE account=? AND playlist=?', (pid,dt_user,storage_key))
+            conn.commit()
+        else:
+            archive_playlist(cfg, conn, account, storage_key, pid, ready)
     return ('Teilweise' if outstanding else 'Fertig', f'{len(ids)} Titel in Jellyfin, {outstanding} offen')
 
 
@@ -857,7 +894,7 @@ def cycle(cfg, conn, dry=False):
                     ready = 0
                     for f in paths:
                         try:
-                            rel = relative(f)
+                            rel = download_relative(f, cfg['downloads_dir'])
                             src = Path(cfg['downloads_dir']).resolve() / rel
                             prior = conn.execute('SELECT destination FROM moved WHERE account=? AND playlist=? AND source=?', (username, pl.get('_vaultune_key') or pl['name'], str(rel))).fetchone()
                             if prior and Path(prior[0]).is_file():
@@ -1045,11 +1082,11 @@ nav#tabs button{font-size:14px!important;min-height:52px!important;padding:8px 2
 <div class="workspace"><nav id="tabs" aria-label="Hauptnavigation"><button class="active" data-tab="queue">Übersicht</button><button data-tab="playlists">Playlists</button><button data-tab="activity">Aktivität</button></nav>
 <section id="users"><div class="panel"><div class="sectionhead"><h2>Nutzer</h2><button id="back-users" type="button">Zurück</button></div><span id="usercount" class="badge"></span><div id="userrows" class="userlist"></div><div class="actionbar"><button id="reloadusers">Nutzer neu einlesen</button><button id="saveusers" class="primary">Speichern</button></div></div></section>
 <section id="playlists"><div class="panel"><div class="sectionhead"><div><h2>Mediathek</h2><p class="muted">Downtify und Jellyfin</p></div></div><div class="inventory"><div class="inventory-card"><div class="sectionhead"><strong>Downtify</strong><span id="dtcount" class="badge"></span></div><div id="playlistrows" class="stack"></div></div><div class="inventory-card"><div class="sectionhead"><strong>Jellyfin</strong><span id="jfcount" class="badge"></span></div><div id="jfplaylistrows" class="stack"></div></div></div></div></section>
-<details class="library-tools" hidden><summary>Manuelle Verwaltung</summary><section id="manual" class="embedded-manual"><div class="panel"><h2>Manuell</h2><p class="muted">Einzelne Playlists synchronisieren oder verwaltete Daten gezielt bereinigen.</p>
+<details class="library-tools" open hidden><summary>Manuelle Übertragung</summary><section id="manual" class="embedded-manual"><div class="panel"><h2>Manuell</h2><p class="muted">Eine Playlist bewusst erneut nach Jellyfin übertragen. Bereits abgeschlossene Playlists werden sonst nicht verändert.</p>
 <label>Downtify-Nutzer<select id="manual-user"><option value="">Nutzer wählen</option></select></label>
 <label>Playlist<select id="manual-playlist"><option value="">Alle verwalteten Playlists</option></select></label>
 <div id="manual-hint" class="muted" role="status"></div>
-<div class="manual-actions"><button id="manual-sync" class="primary">Playlist synchronisieren</button><button id="manual-preview">Bereinigung prüfen</button></div>
+<div class="manual-actions"><button id="manual-sync" class="primary">Erneut übertragen</button><button id="manual-preview">Bereinigung prüfen</button></div>
 <details class="advanced"><summary>Bereinigung</summary><p class="muted">Downtify-Audiodateien bleiben erhalten; eindeutige M3U-Quellen werden nach geprüfter Archivierung entfernt. Musik wird nicht gelöscht, sondern außerhalb der Jellyfin-Bibliothek gesichert.</p>
 <button id="manual-music">Musik in Quarantäne verschieben</button><button id="manual-jf">Jellyfin-Playlist entfernen</button><p class="muted">Zum endgültigen Löschen der Downtify-Playlist bitte Downtify selbst verwenden. Die API-Löschung wird hier bewusst nicht automatisiert.</p></details>
 </div></section>
@@ -1074,7 +1111,7 @@ async function loadUsers(){try{mappings=(await api('config')).accounts||[];const
 async function saveUsers(){mappings=mappings.filter(a=>dtUsers.includes(a.downtify_user));await act('config',{accounts:mappings})}
 let playlistsLoading=false,lastPlaylistSnapshot='';async function loadPlaylists(){if(playlistsLoading)return;playlistsLoading=true;try{const [dt,jf]=await Promise.all([api('playlists'),api('jf-playlists')]);const snapshot=JSON.stringify([dt.playlists,jf.playlists]);if(snapshot===lastPlaylistSnapshot)return;lastPlaylistSnapshot=snapshot;jfPlaylists=jf.playlists;$('dtcount').textContent=dt.playlists.length+' Playlists';$('jfcount').textContent=jfPlaylists.length+' Playlists';$('playlistrows').innerHTML=dt.playlists.length?dt.playlists.map(p=>`<div class="entry"><strong>${esc(p.name)}</strong> <span class="muted">${esc(p.owner)} · ${Number(p.count||0)} Titel</span></div>`).join(''):'Keine Downtify-Playlists';$('jfplaylistrows').innerHTML=jfPlaylists.length?jfPlaylists.map(p=>`<div class="entry row"><div style="flex:1"><strong>${esc(p.name)}</strong><div class="muted">${esc(p.user)}</div></div><details class="advanced"><summary>Verwalten</summary><div class="row"><button data-id="${esc(p.id)}" data-op="rename">Umbenennen</button><button data-id="${esc(p.id)}" data-op="privacy">Öffentlich/Privat</button><button data-id="${esc(p.id)}" data-op="merge">Zusammenführen</button></div></details></div>`).join(''):'Keine Jellyfin-Playlists';$('jfplaylistrows').querySelectorAll('button').forEach(b=>b.addEventListener('click',async()=>{const id=b.dataset.id,op=b.dataset.op;let data={id,operation:op};if(op==='rename'){data.name=prompt('Neuer Playlistname:');if(!data.name)return}if(op==='privacy'){data.public=confirm('OK = Öffentlich, Abbrechen = Privat');if(!confirm('Sichtbarkeit wirklich ändern?'))return}if(op==='merge'){const other=prompt('Quell-Playlist-ID: '+jfPlaylists.filter(x=>x.id!==id).map(x=>x.name+'='+x.id).join(', '));if(!other)return;data.source=other;if(!confirm('Titel in Zielplaylist übernehmen? Quelle bleibt bestehen.'))return}if(await act('playlist-manage',data))loadPlaylists()}))}catch(e){$('playlistrows').textContent='Playlists nicht verfügbar: '+e.message}finally{playlistsLoading=false}}
 async function loadIssues(){try{const d=await api('queue-issues');$('issues').innerHTML=d.issues.length?d.issues.map(x=>`<div class="compactrow"><strong>${esc(x.status)}</strong><span>${esc(x.title)}</span></div>`).join(''):'<p class="muted">Keine offenen oder fehlerhaften Queue-Einträge.</p>'}catch(e){$('issues').textContent='Queue nicht lesbar: '+e.message}}
-async function loadLog(){try{const lines=(await api('logs')).lines;$('log').textContent=lines.join('\n')||'Noch keine Vorgänge.';const errors=lines.filter(x=>/\b(ERROR|FEHLER|CRITICAL)\b|fehlgeschlagen/i.test(x));const warnings=lines.filter(x=>/\b(WARNING|WARNUNG)\b/.test(x)&&!/WARTET|Noch keine heruntergeladenen Titel/i.test(x));const entries=[...errors.slice(-12).reverse(),...warnings.slice(-5).reverse()].slice(0,15);$('activitysummary').textContent=errors.length?errors.length+' Fehler im Protokoll':warnings.length?warnings.length+' Hinweise':'Keine erkannten Fehler';$('activityrows').innerHTML=entries.length?entries.map(x=>`<div class="logrow bad">${esc(x.replace(/^\d{4}-\d\d-\d\d[ T]\d\d:\d\d:\d\d[,\.]?\d*\s*/,''))}</div>`).join(''):'<p class="muted">Alles ruhig. Technische Details findest du unten.</p>'}catch(e){$('activitysummary').textContent='Protokoll nicht erreichbar';$('log').textContent=e.message}}
+async function loadLog(){try{const lines=(await api('logs')).lines;$('log').textContent=lines.join('\n')||'Noch keine Vorgänge.';const errors=lines.filter(x=>/\b(ERROR|FEHLER|CRITICAL)\b|fehlgeschlagen/i.test(x));const warnings=lines.filter(x=>/\b(WARNING|WARNUNG)\b/.test(x)&&!/WARTET|Noch keine heruntergeladenen Titel/i.test(x));const entries=[...errors.slice(-12).reverse(),...warnings.slice(-5).reverse()].slice(0,15);$('activitysummary').textContent=errors.length?errors.length+' Fehler im Protokoll':warnings.length?warnings.length+' Hinweise':'Keine neuen Protokollfehler. Playlist-Ergebnisse unter Übersicht prüfen.';$('activityrows').innerHTML=entries.length?entries.map(x=>`<div class="logrow bad">${esc(x.replace(/^\d{4}-\d\d-\d\d[ T]\d\d:\d\d:\d\d[,\.]?\d*\s*/,''))}</div>`).join(''):'<p class="muted">Alles ruhig. Technische Details findest du unten.</p>'}catch(e){$('activitysummary').textContent='Protokoll nicht erreichbar';$('log').textContent=e.message}}
   $('reloadusers').addEventListener('click',loadUsers);$('saveusers').addEventListener('click',saveUsers);$('savesettings').addEventListener('click',saveSettings);$('testconnection').addEventListener('click',testConnection);$('first-save').addEventListener('click',firstSave);$('runall').addEventListener('click',()=>{if(jobBusy){notice('Eine Synchronisierung läuft bereits.');return}act('run',{}).then(pollJob)});
 let serviceOk=false;
 async function checkServices(){try{const d=await api('config');const mapped=(d.accounts||[]).filter(a=>a.enabled&&a.jellyfin_user).length;if(!d.jellyfin_api_key||!d.downtify_admin||!d.downtify_password){serviceOk=false;return}const result=await Promise.allSettled([api('users'),api('playlists')]);serviceOk=result.every(x=>x.status==='fulfilled')&&mapped>0}catch(e){serviceOk=false}}
@@ -1124,7 +1161,7 @@ function updateManual(){const user=$('manual-user').value, current=$('manual-pla
  $('manual-jf').disabled=!user||!$('manual-playlist').value||jobBusy;}
 $('manual-user').addEventListener('change',updateManual);$('manual-playlist').addEventListener('change',updateManual);
 $('manual-sync').addEventListener('click',async()=>{if(jobBusy)return;const user=$('manual-user').value,name=$('manual-playlist').value;if(!user||!name)return;
- if(await act('playlist',{account:user,name}))tab('queue')});
+ if(confirm('Diese Playlist jetzt einmalig nach Jellyfin übertragen?')&&await act('playlist',{account:user,name}))tab('queue')});
 $('manual-preview').addEventListener('click',async()=>{try{const d=await api('manual-cleanup',{user:$('manual-user').value,playlist:$('manual-playlist').value,action:'preview'});$('manual-hint').textContent=d.items.length?d.items.map(x=>x.path).join(' | '):'Keine exklusiv verwalteten Musikdateien gefunden'}catch(e){notice(e.message)}});
 $('manual-music').addEventListener('click',async()=>{const user=$('manual-user').value,playlist=$('manual-playlist').value;if(!user||jobBusy)return;
  const phrase=prompt('Musikordner werden in Quarantäne verschoben, nicht gelöscht. Zur Bestätigung MUSIK SICHERN eingeben:');if(phrase!=='MUSIK SICHERN')return;
@@ -1435,8 +1472,11 @@ def start_playlist_worker(username, name):
                     shared[f] = shared.get(f, 0) + 1
             conn = initdb()
             try:
-                result = process(cfg, conn, a, token, selected[0], shared)
+                result = process(cfg, conn, a, token, selected[0], shared, manual=True)
                 record_result(conn, username, name, *result)
+                if result[0] == 'Fertig':
+                    conn.execute('DELETE FROM retry_queue WHERE account=? AND playlist=?',(username,name))
+                    conn.commit()
                 progress('Playlist verarbeitet', f'{username} / {name}')
             finally:
                 conn.close()
@@ -1953,7 +1993,7 @@ if __name__ == '__main__':
     main()
 
 __VAULTUNE_V2_SOURCE__
-EXPECTED=7ccd81acc5910e3936e982c77d33194948da0803c1f470a699ab9080b28b3426
+EXPECTED=57c7241ec256c0401ba34d1ff14895a3a9a351e83d7d547d6a8cc0d26383a1de
 ACTUAL=$(sha256sum "$TMP" | cut -d ' ' -f 1)
 if [ "$ACTUAL" != "$EXPECTED" ]; then printf 'Integritaetsfehler: erwartet %s, erhalten %s; Installation unveraendert\n' "$EXPECTED" "$ACTUAL" >&2; exit 1; fi
 echo '  OK: Integritaet des eingebetteten Programms'
