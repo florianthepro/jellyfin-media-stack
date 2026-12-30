@@ -4,15 +4,15 @@ Kurze Einrichtungshilfe
 
 ## 1. Mullvad WireGuard (Gluetun)
 
-1. https://mullvad.net](https://mullvad.net)
-2. mit Kontonummer einloggen
-3. **>WireGuard-Konfigurationsgenerator** klicken
-4. Plattform wählen (z. B. Linux)
-5. >**Generate key** klicken
-6. Land/Stadt/Server auswählen und `.conf` herunterladen.
-7. Aus der `.conf` in `.env` übernehmen:
-   - `PrivateKey` → `MULLVAD_WG_PRIVATE_KEY`
-   - `Address` (IPv4, z. B. `10.x.x.x/32`) → `MULLVAD_WG_ADDRESS`
+[https://mullvad.net](https://mullvad.net)
+mit Kontonummer einloggen
+**>WireGuard-Konfigurationsgenerator** klicken
+Plattform wählen (z. B. Linux)
+**>Generate key** klicken
+Land/Stadt/Server auswählen und `.conf` herunterladen.
+Aus der `.conf` in `.env` übernehmen:
+- `PrivateKey` → `MULLVAD_WG_PRIVATE_KEY`
+- `Address` (IPv4, z. B. `10.x.x.x/32`) → `MULLVAD_WG_ADDRESS`
 
 > Der Key ist serverunabhängig; der tatsächliche Standort wird in Gluetun über `SERVER_COUNTRIES` gesetzt (aktuell `Sweden`).
 
