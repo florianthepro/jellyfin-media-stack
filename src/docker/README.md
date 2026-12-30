@@ -1,6 +1,3 @@
-### `README.md`
-
-```markdown
 # jellyfin-media-stack
 
 Kurze Einrichtungshilfe für externe Schritte (VPN, Rechte, API-Keys).
