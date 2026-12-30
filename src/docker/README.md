@@ -1,8 +1,3 @@
-Hier sind die beiden fertigen Markdown-Dateien für dein GitHub-Repo.
-
-### `README.md`
-
-```markdown
 # jellyfin-media-stack
 
 Docker-Compose-Stack für Medienverwaltung, Downloads über Mullvad WireGuard (Gluetun), Immich, Tailscale-Funnel/Serve und automatisches Config-Backup.
