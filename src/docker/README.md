@@ -96,4 +96,3 @@ Reihenfolge: Prowlarr → Radarr/Sonarr → Seerr → Jellyfin.
 | Seerr | `seerr` | `5055` |
 | Immich | `immich-server` | `2283` |
 | IPTV-EPG | `iptv-epg` | `3000` |
-```
