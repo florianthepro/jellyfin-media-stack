@@ -1,6 +1,6 @@
 # Kurze Einrichtungshilfe
 
-## Rechte setzen
+### Rechte setzen
 
 Host-Rechte für `./config`, `./data` und `${MEDIA}`:
 ```bash
