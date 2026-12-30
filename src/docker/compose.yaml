@@ -205,7 +205,7 @@ services:
     container_name: gluetun
     cap_add: [NET_ADMIN]
     devices: ["/dev/net/tun:/dev/net/tun"]
-    environment: {VPN_SERVICE_PROVIDER: "mullvad", VPN_TYPE: "wireguard", WIREGUARD_PRIVATE_KEY: "${MULLVAD_WG_PRIVATE_KEY}", WIREGUARD_ADDRESSES: "${MULLVAD_WG_ADDRESS}", FIREWALL_INPUT_PORTS: "8080", FIREWALL_VPN_INPUT_PORTS: "6881"}
+    environment: {TZ: "${TZ}", VPN_SERVICE_PROVIDER: "mullvad", VPN_TYPE: "wireguard", WIREGUARD_PRIVATE_KEY: "${MULLVAD_WG_PRIVATE_KEY}", WIREGUARD_ADDRESSES: "${MULLVAD_WG_ADDRESS}", FIREWALL_INPUT_PORTS: "8080", FIREWALL_VPN_INPUT_PORTS: "6881"} # SERVER_COUNTRIES: "Sweden"
     ports: ["127.0.0.1:8081:8080", "6881:6881", "6881:6881/udp"]
     restart: unless-stopped
 
