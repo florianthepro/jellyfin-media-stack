@@ -1,15 +1,16 @@
 # jellyfin-media-stack
 
-Kurze Einrichtungshilfe für externe Schritte (VPN, Rechte, API-Keys).
-Die Docker-Dienste selbst werden über `docker compose up -d` gestartet.
+Kurze Einrichtungshilfe
 
 ## 1. Mullvad WireGuard (Gluetun)
 
-1. Auf [mullvad.net](https://mullvad.net) mit der Kontonummer einloggen.
-2. WireGuard-Konfigurationsgenerator öffnen.
-3. Plattform wählen (z. B. Linux), **Generate key** klicken.
-4. Land/Stadt/Server auswählen und `.conf` herunterladen.
-5. Aus der `.conf` in `.env` übernehmen:
+1. https://mullvad.net](https://mullvad.net)
+2. mit Kontonummer einloggen
+3. >**WireGuard-Konfigurationsgenerator** klicken
+4. Plattform wählen (z. B. Linux)
+5. >**Generate key** klicken
+6. Land/Stadt/Server auswählen und `.conf` herunterladen.
+7. Aus der `.conf` in `.env` übernehmen:
    - `PrivateKey` → `MULLVAD_WG_PRIVATE_KEY`
    - `Address` (IPv4, z. B. `10.x.x.x/32`) → `MULLVAD_WG_ADDRESS`
 
