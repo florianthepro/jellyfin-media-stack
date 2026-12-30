@@ -2,7 +2,8 @@
 
 Kurze Einrichtungshilfe
 
-## 1. Mullvad WireGuard (Gluetun)
+<details>
+<summary>Mullvad WireGuard (Gluetun)</summary>
 
 [https://mullvad.net](https://mullvad.net)
 mit Kontonummer einloggen
@@ -16,7 +17,10 @@ Aus der `.conf` in `.env` übernehmen:
 
 > Der Key ist serverunabhängig; der tatsächliche Standort wird in Gluetun über `SERVER_COUNTRIES` gesetzt
 
-## 2. Seerr-Rechte setzen
+</details>
+
+<details>
+<summary>Seerr-Rechte setzen</summary>
 
 Seerr läuft als `node`-User (UID 1000) und unterstützt kein PUID/PGID. Der Config-Ordner muss auf dem Host diesem User gehören:
 
@@ -24,7 +28,10 @@ Seerr läuft als `node`-User (UID 1000) und unterstützt kein PUID/PGID. Der Con
 chown -R 1000:1000 ./config/seerr
 ```
 
-## 3. Dienste verknüpfen (API-Keys)
+</details>
+
+<details>
+<summary>Dienste verknüpfen (API-Keys)</summary>
 
 Reihenfolge: Prowlarr → Radarr/Sonarr → Seerr → Jellyfin.
 
@@ -46,6 +53,8 @@ Reihenfolge: Prowlarr → Radarr/Sonarr → Seerr → Jellyfin.
 - In Seerr unter **Settings → Services**:
   - Radarr: `http://radarr:7878` + API Key
   - Sonarr: `http://sonarr:8989` + API Key
+
+</details>
 
 <details>
 <summary>Übersicht: Lokal & Tailnet</summary>
