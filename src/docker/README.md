@@ -110,8 +110,8 @@ Reihenfolge: Prowlarr → Radarr/Sonarr → Seerr → Jellyfin.
 </details>
 
 
-
-### qBittorrent einrichten & verbinden
+<details>
+<summary>qBittorrent einrichten & verbinden</summary>
 
 1. **Temporäres Passwort holen**:
    ```bash
@@ -128,26 +128,27 @@ Reihenfolge: Prowlarr → Radarr/Sonarr → Seerr → Jellyfin.
    - Benutzername/Passwort: aus qBittorrent
    - Category: `radarr` bzw. `sonarr`
 
----
+</details>
 
-### Weitere einmalige/externe Schritte
 
-- **Host-Rechte für `./config`, `./data` und `${MEDIA}`**:
+<details>
+<summary>FileBrowser</summary>
+
+Erster Login unter `http://127.0.0.1:8082` (`admin`/`admin`), Passwort sofort ändern.
+
+</details>
+
+<details>
+<summary>**Host-Rechte für `./config`, `./data` und `${MEDIA}`**</summary>
+
   ```bash
   chown -R ${PUID}:${PGID} ./config ./data
   ```
+
+</details>
+<!--
 - **Immich-Backup ergänzen**: Die Postgres-Daten liegen unter `./data/immich/postgres` und werden vom `backup`-Container **nicht** erfasst. Regelmäßig dumpen (z. B. per Cron auf dem Host):
   ```bash
   docker exec immich-postgres pg_dump -U "${DB_USERNAME}" "${DB_DATABASE_NAME}" > ./config/immich/db.sql
   ```
-- **FileBrowser**: Erster Login unter `http://127.0.0.1:8082` (`admin`/`admin`), Passwort sofort ändern.
-- **Jellyfin-Mediatheken**: Nach dem Assistenten `/media/movies` und `/media/tv` hinzufügen.
-- **IPTV-EPG Output prüfen**: Falls der Container standardmäßig nicht nach `/epg/output` schreibt, Startbefehl/Argument in Compose auf `--output=/epg/output/guide.xml` setzen, sonst bleibt `./data/iptv-epg` leer.
-- **Tokens in `.env`**: `TS_AUTHKEY` (Tailscale Admin → Settings → Keys), `CLOUDFLARE_API_KEY` (Cloudflare Zero Trust → Tunnel-Token), `TDARR_API_KEY` (Tdarr WebUI → Settings → API) vor dem Start eintragen.
-
-<details>
-<summary>Hier klicken zum Ausklappen</summary>
-
-Inhalt hier (Markdown geht, wenn eine Leerzeile nach `</summary>` steht).
-
-</details>
+  -->
