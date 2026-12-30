@@ -31,7 +31,7 @@ docker logs qbittorrent | grep -i "temporary password"
 Einstellungen → Erweitert: Netzwerkschnittstelle `tun0` (Fallback bei Verbindungsproblemen: `Beliebiges Interface`).  
 In Radarr/Sonarr unter Settings → Download Clients → qBittorrent: Host `gluetun`, Port `8080`, API Key/Benutzername/Passwort aus qBittorrent.
 
-<br>---<br>### Dienste verknüpfen (API-Keys)
+<br>---<br><br>### Dienste verknüpfen (API-Keys)
 
 Reihenfolge: Prowlarr → Radarr/Sonarr → Seerr → Jellyfin.
 
