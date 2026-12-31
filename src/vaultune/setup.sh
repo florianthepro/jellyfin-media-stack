@@ -887,6 +887,8 @@ def cycle(cfg, conn, dry=False):
                 shared[f] = shared.get(f, 0) + 1
         for pl in own:
             checkpoint()
+            if not dry and archived_state(conn,username,safe(pl.get('_vaultune_key') or pl.get('name'))) and not archived_state(conn,username,safe(pl.get('_vaultune_key') or pl.get('name')))[2]:
+                continue
             progress('Playlist prüfen', f"{username} / {pl.get('name', '')}")
             try:
                 if dry:
@@ -1107,10 +1109,17 @@ nav#tabs button{font-size:14px!important;min-height:52px!important;padding:8px 2
 .manual-actions{display:grid!important;grid-template-columns:1fr!important}
 .manual-actions button{width:100%!important}
 }
+
+/* VAULTUNE_RELEASE_CLEAN */
+#mainstate{display:none!important}
+.embedded-manual .panel>h2,.embedded-manual .panel>p:first-of-type{display:none!important}
+.library-tools{padding:16px!important}.library-tools>summary{font-size:17px!important}
+#jobsteps .compactrow{gap:8px}#jobsteps .compactrow small{font-size:13px}
+@media(max-width:720px){.library-tools{margin:12px 0!important}.embedded-manual button,.embedded-manual select{min-height:46px!important;font-size:16px!important}}
 </style></head><body>
 <header><div class="header-inner"><div class="brand"><h1>Vaultune</h1><small>Downtify → Jellyfin</small></div><button id="open-settings" type="button" aria-label="Einstellungen öffnen" title="Einstellungen">⚙</button></div></header>
 <main><div id="notice" role="status" aria-live="polite"></div>
-<div id="mainstate" class="mainstate"><span id="mainlight" class="dot"></span><div class="statecopy"><strong id="maintitle">Status wird geladen</strong><small id="mainsub">Verbindung wird geprüft.</small></div><button id="stateaction" type="button">Details</button></div>
+<div id="mainstate" class="mainstate" hidden><span id="mainlight" class="dot"></span><div class="statecopy"><strong id="maintitle">Status wird geladen</strong><small id="mainsub">Verbindung wird geprüft.</small></div><button id="stateaction" type="button">Details</button></div>
 <div id="jobstatus" class="panel" hidden><div class="sectionhead"><div><h2 id="jobtitle">Synchronisierung läuft</h2><p id="jobdetail" class="muted"></p></div></div><div class="job-actions"><button id="pausejob" type="button">Pause</button><button id="stopjob" type="button">Stopp</button></div><div id="jobsteps" class="stack"></div></div>
 <div id="wizard" class="panel" hidden><h2>Ersteinrichtung</h2><p class="muted">Verbinde die beiden Dienste.</p><div class="fields"><label>Jellyfin-Adresse<input id="first-url" value="http://127.0.0.1:8096"></label><label>Jellyfin API-Key<input id="first-key" type="password" autocomplete="off"></label><label>Downtify-Adresse<input id="first-dt-url" value="http://127.0.0.1:8000"></label><label>Downtify Admin<input id="first-dt-admin"></label><label>Downtify Passwort<input id="first-dt-pass" type="password"></label><label>Musikverzeichnis<input id="first-root" placeholder="/mnt/media/vaultune/music"></label></div><button id="first-save" class="primary">Verbinden</button></div>
 <div class="workspace"><nav id="tabs" aria-label="Hauptnavigation"><button class="active" data-tab="queue">Übersicht</button><button data-tab="playlists">Playlists</button><button data-tab="activity">Aktivität</button></nav>
@@ -1134,7 +1143,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 function notice(s){$('notice').textContent=s}
 async function api(path,body){const r=await fetch('/api/'+path,{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json','X-Vaultune-CSRF':csrf},body:body===undefined?undefined:JSON.stringify(body)});const d=await r.json();if(!r.ok)throw Error(d.error||'HTTP '+r.status);return d}
 async function act(path,body){try{const d=await api(path,body);notice(d.message||'Gespeichert');return true}catch(e){notice('Fehler: '+e.message);return false}}
-function tab(name){$('mainstate').hidden=name!=='queue';$('jobstatus').dataset.tab=name;document.querySelector('.library-tools').hidden=name!=='playlists';document.querySelectorAll('nav#tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));document.querySelectorAll('section').forEach(s=>s.classList.toggle('active',s.id===name));if(name==='users')loadUsers();if(name==='playlists')loadPlaylists();if(name==='activity'){loadLog();loadIssues()};if(name==='settings')loadSettings();if(name==='queue'){pollJob();loadSyncResults();updateSyncEligibility()}if(name==='manual')loadManual()}
+function tab(name){$('mainstate').hidden=true;$('jobstatus').dataset.tab=name;document.querySelector('.library-tools').hidden=name!=='playlists';document.querySelectorAll('nav#tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));document.querySelectorAll('section').forEach(s=>s.classList.toggle('active',s.id===name));if(name==='users')loadUsers();if(name==='playlists'){loadPlaylists();loadManual()};if(name==='activity'){loadLog();loadIssues()};if(name==='settings')loadSettings();if(name==='queue'){pollJob();loadSyncResults();updateSyncEligibility()}if(name==='manual')loadManual()}
 document.querySelectorAll('nav#tabs button').forEach(b=>b.addEventListener('click',()=>tab(b.dataset.tab)));$('open-settings').addEventListener('click',()=>tab('settings'));$('logout').addEventListener('click',async()=>{try{await api('logout',{});location.replace('/')}catch(e){notice(e.message)}});$('back-settings').addEventListener('click',()=>tab('queue'));$('open-users').addEventListener('click',()=>tab('users'));$('back-users').addEventListener('click',()=>tab('settings'));
 async function loadSettings(){try{const c=await api('config');$('first-root').value=c.library_dir||'/mnt/media/vaultune/music';for(const key of ['jellyfin_url','jellyfin_api_key','downtify_url','downtify_admin','downtify_password','downloads_dir','library_dir','jellyfin_container_prefix'])$(key).value=c[key]||'';$('interval_minutes').value=Math.round((c.interval_seconds||0)/60);$('wait_for_scan').checked=!!c.wait_for_scan;$('wizard').hidden=!!(c.jellyfin_api_key&&c.downtify_admin&&c.downtify_password);$('tabs').hidden=!$('wizard').hidden?true:false;document.querySelectorAll('main section').forEach(x=>x.hidden=!$('wizard').hidden)}catch(e){notice(e.message)}}
 async function saveSettings(){const d={};for(const key of ['jellyfin_url','jellyfin_api_key','downtify_url','downtify_admin','downtify_password','downloads_dir','library_dir','jellyfin_container_prefix'])d[key]=$(key).value.trim();d.interval_seconds=Math.max(0,Math.min(86400,Number($('interval_minutes').value)*60||0));d.wait_for_scan=$('wait_for_scan').checked;d.auto_sync=d.interval_seconds>0;if(await act('config',d))await loadSettings()}
@@ -1155,7 +1164,7 @@ async function pollJob(){try{const d=await api('status');const busy=!!d.running;
 let syncEligibilityBusy=false;
 async function updateSyncEligibility(){if(syncEligibilityBusy)return;syncEligibilityBusy=true;try{
  const c=await api('config');const auto=!!c.auto_sync;
- const d=await api('queue-preview');const possible=d.items.some(x=>x.name&&x.available>0);
+ const d=await api('queue-preview');const possible=d.items.some(x=>x.name&&!x.archived&&(x.available>0||x.queued));
  $('previewcount').textContent=d.items.length+' Playlists';
  $('previewrows').innerHTML=d.items.slice(0,60).map(x=>`<div class="syncrow"><div><strong>${esc(x.user)} / ${esc(x.name)}</strong><small>${Number(x.available||0)} bereit · ${Number(x.already||0)} übertragen · ${Number(x.pending||0)} offen</small></div><div class="preview-actions"><span class="badge">${esc(x.status)}</span><button type="button" data-retry-user="${esc(x.user)}" data-retry-name="${esc(x.name)}" data-retry-queued="${x.queued?'1':'0'}" data-archived="${x.archived?'1':'0'}">${x.archived?'Wiederherstellen':x.queued?'Vorgemerkt ✓':'Nächster Lauf'}</button></div></div>`).join('')||'<p class="muted">Keine aktiven Playlists vorhanden.</p>'; 
  $('previewrows').querySelectorAll('[data-retry-user]').forEach(b=>b.addEventListener('click',async()=>{
@@ -1326,13 +1335,46 @@ def write_config(data):
     return old
 
 
+def has_pending_work(cfg):
+    token = login(cfg)
+    live = dt_playlists(cfg, token)
+    conn = initdb()
+    try:
+        for account in cfg['accounts']:
+            if not account.get('enabled') or not account.get('jellyfin_user'):
+                continue
+            user = safe(account['downtify_user'])
+            if conn.execute('SELECT 1 FROM retry_queue WHERE account=? LIMIT 1',(user,)).fetchone():
+                return True
+            for p in live:
+                if not isinstance(p,dict) or p.get('liked') or str(p.get('owner','')).strip()!=user:
+                    continue
+                name = safe(p.get('name'))
+                sid = source_playlist_id(p)
+                if sid:
+                    row = conn.execute('SELECT storage_key FROM playlist_identity WHERE account=? AND source_id=?',(user,sid)).fetchone()
+                    key = row[0] if row else None
+                else:
+                    key = name
+                if not key:
+                    return True
+                archived = archived_state(conn,user,key)
+                if not archived or archived[2]:
+                    return True
+        return False
+    finally:
+        conn.close()
+
 def worker(dry):
     try:
         progress('Start', 'Konfiguration prüfen')
         cfg = config()
         conn = initdb()
         try:
-            cycle(cfg, conn, dry)
+            if not dry and not has_pending_work(cfg):
+                progress('Keine Änderungen', 'Keine neuen oder offenen Playlists')
+            else:
+                cycle(cfg, conn, dry)
         finally:
             conn.close()
     except StopRequested as e:
@@ -1344,7 +1386,7 @@ def worker(dry):
         threading.Thread(target=push_error,args=(str(e),),daemon=True).start()
         progress('Fehler', str(e))
     finally:
-        if STATE.get('phase') not in ('Fehler', 'Gestoppt'):
+        if STATE.get('phase') not in ('Fehler', 'Gestoppt', 'Keine Änderungen'):
             progress('Durchgang beendet', 'Prüfung abgeschlossen; offene Playlists unter Aktivität prüfen')
         with STATE_LOCK:
             STATE['running'] = False
@@ -1529,7 +1571,7 @@ def start_playlist_worker(username, name):
                 LOG.exception('Fehlerstatus konnte nicht gespeichert werden')
             progress('Fehler', str(e))
         finally:
-            if STATE.get('phase') not in ('Fehler', 'Gestoppt'):
+            if STATE.get('phase') not in ('Fehler', 'Gestoppt', 'Keine Änderungen'):
                 progress('Durchgang beendet', 'Einzelplaylist abgeschlossen; Ergebnis unter Übersicht')
             with STATE_LOCK:
                 STATE['running'] = False
@@ -1541,7 +1583,11 @@ def scheduler():
     while True:
         cfg = read_config()
         if cfg.get('auto_sync') and cfg.get('interval_seconds', 0) > 0 and not STATE['running']:
-            start_worker(False)
+            try:
+                if has_pending_work(config()):
+                    start_worker(False)
+            except Exception as exc:
+                LOG.warning('Automatische Vorpruefung fehlgeschlagen: %s',exc)
         time.sleep(30 if not cfg.get('interval_seconds') else max(60, min(86400, int(cfg['interval_seconds']))))
 
 
@@ -2039,7 +2085,7 @@ if __name__ == '__main__':
     main()
 
 __VAULTUNE_V2_SOURCE__
-EXPECTED=f3fbb3ef0811e9e4c19b432cced850c12ab9f97eae0855ea051ff9d1899e0b89
+EXPECTED=97a80ff422b708d3fcce9c2c0fbe426a26c96a6de18a0e097983cf010ca67b59
 ACTUAL=$(sha256sum "$TMP" | cut -d ' ' -f 1)
 if [ "$ACTUAL" != "$EXPECTED" ]; then printf 'Integritaetsfehler: erwartet %s, erhalten %s; Installation unveraendert\n' "$EXPECTED" "$ACTUAL" >&2; exit 1; fi
 echo '  OK: Integritaet des eingebetteten Programms'
