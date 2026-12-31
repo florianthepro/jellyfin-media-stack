@@ -1073,6 +1073,40 @@ nav#tabs button{font-size:14px!important;min-height:52px!important;padding:8px 2
 #stateaction{font-size:14px!important;min-height:42px!important}.sectionhead button{font-size:14px!important;min-height:42px!important}
 #jobsteps,#previewrows{max-height:none!important;overflow:visible!important}.preview-actions button{min-height:43px!important}
 }
+
+/* VAULTUNE_GUI_3_5 */
+:root{--v-bg:#0b0f16;--v-surface:#151b25;--v-line:#2a3340;--v-sub:#a5b2c2;--v-accent:#83dbc1}
+body{background:var(--v-bg)!important;color:#f2f5f9!important;font:16px/1.45 -apple-system,BlinkMacSystemFont,system-ui,sans-serif!important}
+header{background:var(--v-bg)!important;border:0!important;padding:16px 18px!important}
+.brand h1{font-size:25px!important;letter-spacing:-.7px!important}
+main{max-width:920px!important;padding:10px 16px 110px!important}
+.panel,.mainstate,.inventory-card,.library-tools{background:var(--v-surface)!important;border:1px solid var(--v-line)!important;box-shadow:none!important;border-radius:18px!important;padding:20px!important;margin-bottom:14px!important}
+.panel h2{font-size:23px!important;line-height:1.2!important;margin-bottom:12px!important}
+.panel h3{font-size:17px!important}
+.muted,.panel p,.statecopy small{color:var(--v-sub)!important;font-size:15px!important;line-height:1.5!important}
+.entry{padding:14px 0!important}.entry strong,.syncrow strong{font-size:16px!important;line-height:1.35!important}.entry .muted,.syncrow small{font-size:14px!important}
+.syncrow{padding:14px 0!important;gap:12px!important;border-color:var(--v-line)!important}
+.badge{font-size:12px!important;line-height:1.3!important;padding:5px 9px!important;max-width:110px!important;white-space:normal!important}
+button{font-size:15px!important;min-height:44px!important;border-radius:12px!important}
+button.primary{background:#348b75!important;border-color:#348b75!important}
+input,select{font-size:16px!important;min-height:46px!important}
+.inventory{grid-template-columns:1fr!important;gap:12px!important}
+.library-tools>summary{font-size:17px!important;min-height:46px!important}
+#activityrows{max-height:360px!important;overflow-y:auto!important}
+.logrow{font-size:14px!important;line-height:1.45!important;padding:13px!important;margin:7px 0!important}
+#log{font-size:12px!important}
+@media(max-width:720px){
+body{padding-bottom:calc(76px + env(safe-area-inset-bottom))!important}
+main{padding:10px 12px calc(94px + env(safe-area-inset-bottom))!important}
+.panel,.mainstate,.inventory-card,.library-tools{padding:16px!important;margin-bottom:12px!important}
+nav#tabs{position:fixed!important;left:0!important;right:0!important;bottom:0!important;top:auto!important;z-index:100!important;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:4px!important;padding:8px 10px calc(8px + env(safe-area-inset-bottom))!important;border-radius:18px 18px 0 0!important;background:#151b25!important}
+nav#tabs button{font-size:14px!important;min-height:52px!important;padding:8px 2px!important;white-space:nowrap!important;text-align:center!important}
+.panel h2{font-size:22px!important}.syncrow{align-items:flex-start!important}
+#activityrows{max-height:45vh!important;overflow-y:auto!important}
+#previewrows,#syncresults{max-height:none!important;overflow:visible!important}
+.manual-actions{display:grid!important;grid-template-columns:1fr!important}
+.manual-actions button{width:100%!important}
+}
 </style></head><body>
 <header><div class="header-inner"><div class="brand"><h1>Vaultune</h1><small>Downtify → Jellyfin</small></div><button id="open-settings" type="button" aria-label="Einstellungen öffnen" title="Einstellungen">⚙</button></div></header>
 <main><div id="notice" role="status" aria-live="polite"></div>
@@ -1480,11 +1514,23 @@ def start_playlist_worker(username, name):
                 progress('Playlist verarbeitet', f'{username} / {name}')
             finally:
                 conn.close()
+        except StopRequested as e:
+            progress('Gestoppt', str(e))
         except Exception as e:
             LOG.exception('Playlist fehlgeschlagen: %s', e)
+            STATE['warning'] = str(e)
+            try:
+                failure_db = initdb()
+                try:
+                    record_result(failure_db, username, name, 'Fehler', str(e))
+                finally:
+                    failure_db.close()
+            except Exception:
+                LOG.exception('Fehlerstatus konnte nicht gespeichert werden')
             progress('Fehler', str(e))
         finally:
-            progress('Durchgang beendet', 'Einzelplaylist beendet; Fehler gegebenenfalls unter Aktivität prüfen')
+            if STATE.get('phase') not in ('Fehler', 'Gestoppt'):
+                progress('Durchgang beendet', 'Einzelplaylist abgeschlossen; Ergebnis unter Übersicht')
             with STATE_LOCK:
                 STATE['running'] = False
     threading.Thread(target=task, daemon=True).start()
@@ -1993,7 +2039,7 @@ if __name__ == '__main__':
     main()
 
 __VAULTUNE_V2_SOURCE__
-EXPECTED=57c7241ec256c0401ba34d1ff14895a3a9a351e83d7d547d6a8cc0d26383a1de
+EXPECTED=f3fbb3ef0811e9e4c19b432cced850c12ab9f97eae0855ea051ff9d1899e0b89
 ACTUAL=$(sha256sum "$TMP" | cut -d ' ' -f 1)
 if [ "$ACTUAL" != "$EXPECTED" ]; then printf 'Integritaetsfehler: erwartet %s, erhalten %s; Installation unveraendert\n' "$EXPECTED" "$ACTUAL" >&2; exit 1; fi
 echo '  OK: Integritaet des eingebetteten Programms'
